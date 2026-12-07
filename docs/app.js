@@ -2712,9 +2712,33 @@
           <div class="grow"><b>${esc(m.date)}</b> <span class="muted">${esc(m.time)}</span><div class="small">${esc(m.status)}</div></div>
           <span class="pill ${m.charged === 'כן' ? '' : 'warn'}">${m.charged === 'כן' ? 'ירדה' : m.charged === 'לא' ? (m.mark ? 'תרד בהורדה הבאה' : 'לא ירדה') : esc(m.charged || '—')}</span>
           ${m.left != null && m.left !== '' ? `<span class="muted small" title="נשארו אחרי">→ ${esc(m.left)}</span>` : ''}
+          ${m.charged === 'כן' && String(m.status).indexOf('ביטול מאוחר') === 0 && m.id ? `<button class="btn small ghost" data-uncharge="${esc(m.id)}">לבטל חיוב</button>` : ''}
         </div>`).join('')}</div>` : '<div class="card muted">אין פגישות ב"יומן פגישות"</div>'}`, { back: true });
+    $app.querySelectorAll('[data-uncharge]').forEach((b) => { b.onclick = () => unchargeLate(c, history.find((m) => m.id === b.dataset.uncharge)); });
     $app.querySelector('[data-act="renew"]').onclick = () => renewCoach(c);
     $app.querySelector('[data-act="minus-one"]').onclick = () => minusOne(c);
+  }
+
+  /** כרטיס מאמן → היסטוריה: "לבטל חיוב" על ביטול מאוחר שכבר ירד – הפגישה חוזרת לחבילה מיד, כמו הורדת ה-V ב"לחייב" בגיליון (08/12/2026) */
+  function unchargeLate(c, m) {
+    if (!m) return;
+    const before = c.left != null ? c.left : null;
+    confirmSheet('לבטל חיוב – ' + c.name,
+      `<div>ביטול מאוחר · <b>${esc(m.date)} ${esc(m.time)}</b></div>
+       <div class="small">הפגישה תחזור לחבילה${before != null ? `: נשארו <b>${before}</b> ← <b>${before + 1}</b>` : ''}.</div>
+       <div class="muted small">ב"יומן פגישות": "ירדה פגישה?" = לא, וה-V ב"לחייב" יוסר. הביטול יחזור לרשימת "ביטולים מאוחרים" כמחכה להחלטה.</div>`,
+      'לבטל חיוב', () => {
+        const snap = JSON.stringify(store.get('coaches'));
+        patchStore('coaches', (dd) => {
+          const hm = (dd.meetings || []).find((x) => x.id === m.id); if (hm) { hm.charged = 'לא'; hm.mark = false; }
+          const cc = dd.coaches.find((x) => x.name === c.name); if (cc && cc.left != null) cc.left += 1;
+        });
+        redrawStage2();
+        sendWrite('lateCharge', { id: m.id, want: false }).then((r) => {
+          patchStore('coaches', (dd) => { const cc = dd.coaches.find((x) => x.name === c.name); if (cc && r && r.left != null) cc.left = r.left; });
+          redrawStage2(); toast(`החיוב בוטל ✓ – נשארו ל${c.name} ${r && r.left != null ? r.left : ''}`); markDerivedStale(); refreshStage2('coaches');
+        }).catch((e) => { store.set('coaches', JSON.parse(snap)); redrawStage2(); toast('לא בוצע, המסך הוחזר: ' + e.message, true); });
+      });
   }
 
   const TRACK_DEFAULT = { 'פרימיום': 12, 'בייסיק': 6 };
