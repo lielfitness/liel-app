@@ -250,7 +250,7 @@
     return p;
   }
   const WRITE_LABELS = { lateClear: 'נקה – ביטול מאוחר', gapClear: 'נקה – 3 שבועות בלי פגישה', debtClear: 'נקה – חייבים', anomClear: 'נקה – חריג', invClear: 'נקה – התאמת חשבוניות', coachDelete: 'מחיקת מאמן',
-    lateCharge: 'לחייב / לבטל חיוב', coachRenew: 'חידוש חבילה', finDecide: 'עסקי / פרטי', finAddIncome: 'הכנסה ידנית', finAddExpense: 'הוצאה ידנית',
+    lateCharge: 'סימון לחיוב / ביטול סימון', coachRenew: 'חידוש חבילה', finDecide: 'עסקי / פרטי', finAddIncome: 'הכנסה ידנית', finAddExpense: 'הוצאה ידנית',
     finRemoveManual: 'מחיקת תנועה ידנית', online: 'מתאמני אונליין', assignZoom: 'שיוך זום', dismissZoom: 'התעלמות מזום' };
   /** פעולה שכותבת לשרת (לא שמירת ליד): נכנסת לתור – נשלחת גם אם האפליקציה נסגרת, ומבוצעת בשרת פעם אחת (opId) */
   function sendWrite(action, params) {
@@ -2505,7 +2505,8 @@
   let lastReportOpen = false;   // "דוח פגישות אחרון" – נשאר פתוח כשהמסך מתעדכן
   function renderCoaches(d) {
     const late = (d.late || []).filter((m) => !lateUndo[m.id]);   // מה שנוקה כאן – לא חוזר גם אם הגיעה רשימה ישנה
-    const open = late.filter((m) => m.charged === 'לא');
+    const open = late.filter((m) => m.charged === 'לא' && !m.mark);
+    const marked = late.filter((m) => m.charged === 'לא' && m.mark);
     const cf = COACH_FILTERS.find((x) => x.k === coachFilter) || COACH_FILTERS[0];
     const list = (d.coaches || []).filter(cf.f);
     const online = d.online || [];
@@ -2527,16 +2528,16 @@
         ${d.lastReport ? `<div class="mrun-text"><b>${esc(d.lastReport.title)}</b> · <span class="muted small">${esc(fmtTs(d.lastReport.at))}</span>\n\n${esc(d.lastReport.report)}</div>`
           : '<div class="mrun-text muted">עוד אין דוח – יופיע אחרי ההורדה הבאה</div>'}
       </details>
-      <div class="section-title">ביטולים מאוחרים${open.length ? ` – ${open.length} לא חויבו` : ''}</div>
+      <div class="section-title">ביטולים מאוחרים${open.length ? ` – ${open.length} מחכים להחלטה` : ''}${marked.length ? ` · ${marked.length} יחויבו בהורדה הבאה` : ''}</div>
       ${Object.keys(lateUndo).filter((id) => undoLive('late', id)).map((id) => `<div class="card mrow decided"><div class="grow small">נוקה: <b>${esc(lateUndo[id].coach)}</b> · ${esc(lateUndo[id].date)}</div><button class="btn small ghost" data-unclear="${esc(id)}">↶ ביטול</button></div>`).join('')}
       ${late.length ? `<div class="mlist">${late.map((m) => `
-        <div class="card mrow ${m.charged === 'לא' ? 'late-open' : ''}" data-late="${esc(m.id)}">
+        <div class="card mrow ${m.mark ? '' : 'late-open'}" data-late="${esc(m.id)}">
           <div class="grow">
             <a href="#/coach/${encodeURIComponent(m.coach)}"><b>${esc(m.coach)}</b></a>
             <div class="muted small">${esc(m.date)} ${esc(m.time)}${m.hoursBefore != null ? ` · בוטלה ~${m.hoursBefore} שעות לפני` : ''}</div>
-            <div class="small">${m.charged === 'כן' ? '💳 חויב – ירדה פגישה' : 'לא חויב'}</div>
+            <div class="small">${m.mark ? '⏳ יחויב בהורדה הבאה' : 'לא חויב'}</div>
           </div>
-          ${m.charged === 'לא' ? '<button class="btn small danger" data-charge="1">לחייב</button><button class="btn small ghost" data-clear>נקה</button>' : '<button class="btn small ghost" data-charge="0">לבטל חיוב</button>'}
+          ${m.mark ? '<button class="btn small ghost" data-charge="0">לבטל סימון</button>' : '<button class="btn small danger" data-charge="1">לחייב</button><button class="btn small ghost" data-clear>נקה</button>'}
         </div>`).join('')}</div>` : (Object.keys(lateUndo).some((id) => undoLive('late', id)) ? '' : '<div class="card muted">אין ביטולים מאוחרים</div>')}
       ${gapSectionHtml(d)}
       <div class="row" style="margin:16px 0 6px;align-items:center;flex-wrap:wrap;gap:6px">
@@ -2603,27 +2604,21 @@
     return api(name, { fresh: true }).then((d) => { store.set(name, d); if (!isEditing()) redrawStage2(); }).catch(() => {});
   }
 
-  /** לחייב / לבטל חיוב – מיידי במסך, בגיליון דרך סקריפט הפגישות */
+  /** לחייב / לבטל סימון (08/12/2026): רק מסמן לחיוב – הפגישה יורדת בהורדת הפגישות הבאה (שישי או ▶️ הרץ עכשיו) */
   function chargeLate(m, want) {
-    const d = store.get('coaches');
-    const c = d && d.coaches.find((x) => x.name === m.coach);
-    const before = c && c.left != null ? c.left : null;
-    const after = before == null ? null : before + (want ? -1 : 1);
-    confirmSheet(want ? 'לחייב ביטול מאוחר' : 'לבטל את החיוב',
+    confirmSheet(want ? 'לחייב ביטול מאוחר' : 'לבטל את הסימון',
       `<div><b>${esc(m.coach)}</b> · ${esc(m.date)} ${esc(m.time)}</div>
-       <div class="small">${want ? 'תרד פגישה מהחבילה' : 'הפגישה תחזור לחבילה'}${before != null ? `: נשארו <b>${before}</b> ← <b>${after}</b>` : ''}</div>`,
-      want ? 'לחייב' : 'לבטל חיוב', () => {
+       <div class="small">${want ? 'תרד פגישה מהחבילה בהורדת הפגישות הבאה (שישי או ▶️ הרץ עכשיו). עד אז אפשר לבטל את הסימון.' : 'הפגישה לא תרד בהורדה הבאה.'}</div>`,
+      want ? 'לחייב' : 'לבטל סימון', () => {
         const snap = JSON.stringify(store.get('coaches'));
         patchStore('coaches', (dd) => {
-          const mm = dd.late.find((x) => x.id === m.id); if (mm) mm.charged = want ? 'כן' : 'לא';
-          const cc = dd.coaches.find((x) => x.name === m.coach); if (cc && cc.left != null) cc.left += want ? -1 : 1;
-          const hm = (dd.meetings || []).find((x) => x.id === m.id); if (hm) hm.charged = want ? 'כן' : 'לא';
+          const mm = dd.late.find((x) => x.id === m.id); if (mm) mm.mark = want;
+          const hm = (dd.meetings || []).find((x) => x.id === m.id); if (hm) hm.mark = want;
         });
         redrawStage2();
-        sendWrite('lateCharge', { id: m.id, want }).then((r) => {
-          toast(want ? `חויב ✓ – נשארו ל${m.coach} ${r.left}` : `החיוב בוטל ✓ – נשארו ל${m.coach} ${r.left}`);
-          patchStore('coaches', (dd) => { const cc = dd.coaches.find((x) => x.name === m.coach); if (cc && r.left != null) cc.left = r.left; });
-          redrawStage2(); markDerivedStale();
+        sendWrite('lateCharge', { id: m.id, want }).then(() => {
+          toast(want ? `סומן ✓ – תרד ל${m.coach} פגישה בהורדה הבאה` : 'הסימון בוטל ✓');
+          markDerivedStale();
         }).catch((e) => { store.set('coaches', JSON.parse(snap)); redrawStage2(); toast('לא בוצע, המסך הוחזר: ' + e.message, true); });
       });
   }
@@ -2715,7 +2710,7 @@
       ${history.length ? `<div class="mlist">${history.map((m) => `
         <div class="card mrow">
           <div class="grow"><b>${esc(m.date)}</b> <span class="muted">${esc(m.time)}</span><div class="small">${esc(m.status)}</div></div>
-          <span class="pill ${m.charged === 'כן' ? '' : 'warn'}">${m.charged === 'כן' ? 'ירדה' : m.charged === 'לא' ? 'לא ירדה' : esc(m.charged || '—')}</span>
+          <span class="pill ${m.charged === 'כן' ? '' : 'warn'}">${m.charged === 'כן' ? 'ירדה' : m.charged === 'לא' ? (m.mark ? 'תרד בהורדה הבאה' : 'לא ירדה') : esc(m.charged || '—')}</span>
           ${m.left != null && m.left !== '' ? `<span class="muted small" title="נשארו אחרי">→ ${esc(m.left)}</span>` : ''}
         </div>`).join('')}</div>` : '<div class="card muted">אין פגישות ב"יומן פגישות"</div>'}`, { back: true });
     $app.querySelector('[data-act="renew"]').onclick = () => renewCoach(c);

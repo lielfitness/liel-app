@@ -59,7 +59,7 @@ function coachesData_(fresh) {
     const start = r[0] instanceof Date ? r[0] : null;
     meetings.push({ id: String(r[9] || ''), at: start ? start.getTime() : 0, date: fmtDay_(r[0]), time: r[1] instanceof Date ? Utilities.formatDate(r[1], TZ_, 'HH:mm') : String(r[1] || ''),
       calName: String(r[2] || ''), email: String(r[3] || '').toLowerCase(), coach: String(r[4] || ''), status: String(r[5] || ''),
-      charged: String(r[6] || ''), left: r[8] === '' ? null : r[8] });
+      charged: String(r[6] || ''), mark: r[10] === true, left: r[8] === '' ? null : r[8] });
   });
   // מתי הפגישה נראתה לאחרונה ביומן (צילום שעתי) – כדי לדעת כמה זמן לפני היא בוטלה
   const snap = finTab_(ss, 'snap');
@@ -67,7 +67,8 @@ function coachesData_(fresh) {
   if (snap.getLastRow() > 1) snap.getRange(2, 1, snap.getLastRow() - 1, 6).getValues().forEach(function (r) {
     if (r[0] && r[5] instanceof Date) seenAt[r[0]] = r[5].getTime();
   });
-  const late = meetings.filter(function (m) { return m.status.indexOf('ביטול מאוחר') === 0 && (m.charged === 'לא' || m.charged === 'כן'); })
+  // רק ביטולים שמחכים להחלטה או שסומנו "לחייב" ויורדים בהורדה הבאה. ביטול שכבר חויב (ירדה פגישה) לא מופיע (ליאל, 08/12/2026)
+  const late = meetings.filter(function (m) { return m.status.indexOf('ביטול מאוחר') === 0 && m.charged === 'לא'; })
     .map(function (m) {
       const seen = seenAt[m.id];
       return Object.assign({}, m, { hoursBefore: seen && m.at ? Math.max(0, Math.round((m.at - seen) / 36e5 * 2) / 2) : null });
@@ -92,8 +93,8 @@ function actionCoaches_(req, ctx) {
   } catch (e) { /* */ }
   return {
     coaches: d.coaches,
-    meetings: d.meetings.map(function (m) { return { id: m.id, at: m.at, date: m.date, time: m.time, email: m.email, coach: m.coach, status: m.status, charged: m.charged, left: m.left }; }),
-    late: d.late.filter(function (m) { return !cleared[m.id] && (m.charged === 'לא' || m.at > Date.now() - 45 * DAY_MS_); }),
+    meetings: d.meetings.map(function (m) { return { id: m.id, at: m.at, date: m.date, time: m.time, email: m.email, coach: m.coach, status: m.status, charged: m.charged, mark: m.mark, left: m.left }; }),
+    late: d.late.filter(function (m) { return !cleared[m.id] && m.charged === 'לא'; }),
     phones: phones,
     online: onlineEnsure_(),
     tracks: onbTracks_(),
