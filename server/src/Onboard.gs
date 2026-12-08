@@ -35,7 +35,7 @@ function onbSubmit_(v) {
     else return;
     filled++;
   });
-  if (filled < 4) throw apiError_('CONFIG', 'לא מצאתי בטופס את כל השדות (מסלול, שם מלא, מייל, טלפון) – אולי שמות השאלות השתנו');
+  if (filled < 4) throw apiError_('CONFIG', 'לא מצאתי בטופס את כל השדות (מסלול, שם מלא, מייל, טלפון) - אולי שמות השאלות השתנו');
   return resp.submit().getId();
 }
 
@@ -57,14 +57,14 @@ function actionOnboard_(req, ctx) {
     if (!(Number.isInteger(v.n) && v.n >= 1 && v.n <= 50)) throw apiError_('BAD_REQUEST', 'מספר פגישות צריך להיות שלם בין 1 ל-50');
     if (!req.rerun) {
       const exists = coachesData_(true).coaches.some(function (c) { return c.email.toLowerCase().split(/[,;\s]+/).indexOf(v.email) >= 0; });
-      if (exists) return { exists: true, message: v.name + ' כבר ברשימת המאמנים (לפי המייל) – לא נקלט שוב' };
+      if (exists) return { exists: true, message: v.name + ' כבר ברשימת המאמנים (לפי המייל) - לא נקלט שוב' };
     }
   }
   const rid = onbSubmit_(v);
   const pend = onbPending_();
   pend.push(Object.assign({ rid: rid, at: Date.now(), rerun: !!req.rerun }, v));
   onbSavePending_(pend);
-  notify_('onboard', { title: '⏳ קליטה של ' + v.name + ' בתהליך' + (v.test ? ' (בדיקה)' : ''), text: v.test ? 'מצב בדיקה – בלי Wix ובלי קבצים' : v.track, link: onbLink_(rid) },
+  notify_('onboard', { title: '⏳ קליטה של ' + v.name + ' בתהליך' + (v.test ? ' (בדיקה)' : ''), text: v.test ? 'מצב בדיקה - בלי Wix ובלי קבצים' : v.track, link: onbLink_(rid) },
     { noQuiet: true, noPush: true, replaceLink: true });
   CacheService.getScriptCache().remove(ONB_INFO_CACHE_);
   CacheService.getScriptCache().put('onb_hot', '1', 1800);   // בזמן שהקליטה רצה – הבדיקה של כל דקה מושכת את הסטטוס כל דקה
@@ -133,7 +133,7 @@ function pollOnboard_() {
     const r = rows.filter(function (x) { return x.rid === p.rid; })[0];
     if (!r) {
       if (Date.now() - p.at < 15 * 60000) { keep.push(p); return; }
-      notify_('onboard', { title: '⚠️ קליטה של ' + p.name + ' – לא התקבלה תשובה מהטופס', text: 'בדקו בטלגרם / בגיליון התשובות', link: onbLink_(p.rid) }, { noQuiet: true, noPush: true, replaceLink: true });
+      notify_('onboard', { title: '⚠️ קליטה של ' + p.name + ' - לא התקבלה תשובה מהטופס', text: 'בדקו בטלגרם / בגיליון התשובות', link: onbLink_(p.rid) }, { noQuiet: true, noPush: true, replaceLink: true });
       return;
     }
     // מספר פגישות שונה מברירת המחדל של המסלול → מעדכנים C ו-D בתפעול (רק אם הסקריפט הוסיף עכשיו שורה חדשה)
@@ -142,7 +142,7 @@ function pollOnboard_() {
       try { note = onbSetPackage_(p.email, p.n); } catch (e) { note = ' · ⚠️ לא עדכנתי את מספר הפגישות: ' + e.message; }
     }
     const title = r.failed.length ? '⚠️ קליטה של ' + r.name + ' נכשלה בשלב ' + r.failed.join(', ') : '✅ ' + r.name + ' נקלט/ה' + (r.test ? ' (בדיקה)' : '');
-    notify_('onboard', { title: title, text: r.test ? 'מצב בדיקה – בלי Wix ובלי קבצים' : (r.track + note), link: onbLink_(p.rid) }, { noQuiet: true, noPush: true, replaceLink: true });
+    notify_('onboard', { title: title, text: r.test ? 'מצב בדיקה - בלי Wix ובלי קבצים' : (r.track + note), link: onbLink_(p.rid) }, { noQuiet: true, noPush: true, replaceLink: true });
     if (r.test) { try { FormApp.openById(getConfig_().onboardFormId).deleteResponse(p.rid); } catch (e) { /* */ } }
     else if (!r.failed.length) CacheService.getScriptCache().remove(COACH_CNT_CACHE_);   // נקלט – המונה מתעדכן מיד
   });
@@ -232,7 +232,7 @@ function coachCount_() {
   const hit = cache.get(COACH_CNT_CACHE_);
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* */ } }
   const base = readJsonProp_('COACH_COUNT_BASE', null);
-  if (!base || !(Number(base.count) > 0) || isNaN(new Date(base.from).getTime())) return { error: 'חסר הבסיס של המונה (COACH_COUNT_BASE) – לא אפשר לספור' };
+  if (!base || !(Number(base.count) > 0) || isNaN(new Date(base.from).getTime())) return { error: 'חסר הבסיס של המונה (COACH_COUNT_BASE) - לא אפשר לספור' };
   const from = new Date(base.from).getTime();
   try {
     const before = {}, after = {};
@@ -276,7 +276,7 @@ function onbPopupScan_() {
     const it = onbItem_(r);
     pops.push(it.pop);
     // Push (גם כשהאפליקציה סגורה); לחיצה פותחת את האפליקציה על הפופ-אפ. אותו קישור כמו התראת הקליטה – שורה אחת בפעמון.
-    notify_('onboard', { title: it.title, text: 'לחיצה – הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(r[1]) }, { noQuiet: true, replaceLink: true });
+    notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(r[1]) }, { noQuiet: true, replaceLink: true });
     onbTiming_(r[1], { push: Date.now(), name: it.pop.name, via: 'בדיקת גיבוי' });
   });
   writeJsonProp_('ONB_POPUPS', pops.slice(-10));
@@ -295,7 +295,7 @@ function onbItem_(r) {
     'אתר (Wix): ' + st('wix'), 'תכניות: ' + st('prog'), 'קובץ שיטס: ' + (r[ONB_COLS_.fileUrl] || st('file')), 'שיתוף: ' + st('share'), 'גיליון תפעול: ' + st('ops'),
     r[ONB_COLS_.errors] ? 'שגיאות: ' + r[ONB_COLS_.errors] : ''].filter(String).join('\n');
   return { pop: { rid: r[1], name: name, track: r[ONB_COLS_.track], wa: r[ONB_COLS_.wa], fileUrl: r[ONB_COLS_.fileUrl], summary: summary, failed: failed, pending: pending, at: Date.now() },
-    title: (pending ? '⏳ ' + name + ' – קליטה בתהליך...' : (failed.length ? '⚠️ ' : '✅ ') + name + ' נקלט/ה' + (failed.length ? ' – נכשל: ' + failed.join(', ') : '')) };
+    title: (pending ? '⏳ ' + name + ' - קליטה בתהליך...' : (failed.length ? '⚠️ ' : '✅ ') + name + ' נקלט/ה' + (failed.length ? ' - נכשל: ' + failed.join(', ') : '')) };
 }
 /** הפופ-אפים הפתוחים (לאפליקציה, עם ההתראות) */
 function onbPopups_() {
@@ -315,7 +315,7 @@ function onbPopups_() {
       if (it.pop.pending && it.pop.summary === p.summary) return;
       it.pop.at = p.at;
       pops[pops.indexOf(p)] = it.pop; changed = true;
-      if (!it.pop.pending) notify_('onboard', { title: it.title, text: 'לחיצה – הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(p.rid) }, { noPush: true, noQuiet: true, replaceLink: true });
+      if (!it.pop.pending) notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(p.rid) }, { noPush: true, noQuiet: true, replaceLink: true });
     });
     if (changed) writeJsonProp_('ONB_POPUPS', pops);
   } catch (e) { console.warn('onbPopups refresh: ' + e); }

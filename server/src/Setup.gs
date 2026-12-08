@@ -11,7 +11,7 @@ function setup() {
   ['leadsSheetId', 'finSheetId', 'appUrl'].forEach(function (k) {
     if (!cfg[k]) throw new Error('חסר "' + k + '" בהגדרות');
   });
-  if (!cfg.clientId) log.push('⚠️ עדיין אין clientId – הכניסה לאפליקציה לא תעבוד עד שיתווסף');
+  if (!cfg.clientId) log.push('⚠️ עדיין אין clientId - הכניסה לאפליקציה לא תעבוד עד שיתווסף');
   log.push('משתמשים: ' + Object.keys(cfg.users).length);
 
   if (!props.getProperty('SESSION_SECRET')) {
@@ -48,9 +48,9 @@ function setup() {
 
 /** שולח הודעת בדיקה לטלגרם (להרצה ידנית מהעורך). */
 function testTelegram() {
-  const ok = sendTelegram_('✅ בדיקה מאפליקציית Liel Fitness – ההתראות על זום חדש יגיעו לכאן.',
+  const ok = sendTelegram_('✅ בדיקה מאפליקציית Liel Fitness - ההתראות על זום חדש יגיעו לכאן.',
     [{ text: 'פתח את האפליקציה', url: getConfig_().appUrl }]);
-  console.log(ok ? 'נשלח' : 'לא נשלח – בדוק את TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID');
+  console.log(ok ? 'נשלח' : 'לא נשלח - בדוק את TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID');
 }
 
 /** מדידת מהירות (קריאה בלבד – לא כותב לגיליון). להרצה ידנית מהעורך. */
@@ -68,11 +68,11 @@ function benchmarkSpeed() {
   const rowRead = time(function () { readLeadAt_(sh, ex, last.row); readLeadAt_(sh, ex, last.row); });
   console.log([
     '⏱ מדידת שרת (מילישניות), ' + r.leads.length + ' לידים',
-    'טעינת רשימה – לפני (קריאה מלאה מהגיליון): ' + fullRead1 + ' / ' + fullRead2,
-    'טעינת רשימה – אחרי, בפעם הראשונה (קריאה + שמירה במטמון): ' + cacheMiss,
-    'טעינת רשימה – אחרי, מהמטמון: ' + cacheHit,
-    'שמירה – לפני (2 קריאות מלאות סביב הכתיבה): ~' + (fullRead1 + fullRead2),
-    'שמירה – אחרי (2 קריאות של שורה בלבד): ' + rowRead,
+    'טעינת רשימה - לפני (קריאה מלאה מהגיליון): ' + fullRead1 + ' / ' + fullRead2,
+    'טעינת רשימה - אחרי, בפעם הראשונה (קריאה + שמירה במטמון): ' + cacheMiss,
+    'טעינת רשימה - אחרי, מהמטמון: ' + cacheHit,
+    'שמירה - לפני (2 קריאות מלאות סביב הכתיבה): ~' + (fullRead1 + fullRead2),
+    'שמירה - אחרי (2 קריאות של שורה בלבד): ' + rowRead,
   ].join('\n'));
 }
 

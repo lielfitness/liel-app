@@ -18,7 +18,7 @@ function sendTelegram_(html, buttons, chatIds) {
   const p = PropertiesService.getScriptProperties();
   const token = p.getProperty('TELEGRAM_BOT_TOKEN');
   const ids = chatIds && chatIds.length ? chatIds : [getConfig_().telegramChatId];
-  if (!token || !ids.length) { console.warn('טלגרם לא מוגדר (TELEGRAM_BOT_TOKEN) – ההודעה לא נשלחה'); return false; }
+  if (!token || !ids.length) { console.warn('טלגרם לא מוגדר (TELEGRAM_BOT_TOKEN) - ההודעה לא נשלחה'); return false; }
   let ok = true;
   ids.forEach(function (chatId) { ok = sendTelegramOne_(token, chatId, html, buttons) && ok; });
   return ok;

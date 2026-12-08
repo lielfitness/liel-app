@@ -315,7 +315,7 @@ function scanZoomBookingsCore_(via) {
           syncRewards_(r2.sh, r2.leads, [prevLink.iso.slice(0, 7), iso.slice(0, 7)], false);
           linkZoom_(links, ev.getId(), pl, start.getTime(), iso);
           notify_('zoom_moved', { name: pl.name, when: start, link: '#/lead/' + pl.id });
-          sendTelegramLiel_('🔁 <b>זום הוזז – ' + esc_(pl.name) + '</b>\n' + fmtWhen_(new Date(prevLink.start)) + ' ← ' + fmtWhen_(start),
+          sendTelegramLiel_('🔁 <b>זום הוזז - ' + esc_(pl.name) + '</b>\n' + fmtWhen_(new Date(prevLink.start)) + ' ← ' + fmtWhen_(start),
             [{ text: 'פתח כרטיס ליד', url: appUrl + '#/lead/' + pl.id }]);
           seen[key] = start.getTime();
           return;
@@ -347,7 +347,7 @@ function scanZoomBookingsCore_(via) {
         if (!isFinal_(lead.status) && canonicalStatus_(lead.status) !== 'זום נקבע') r.sh.getRange(lead.row, COL_.status).setValue('זום נקבע');
         touch_(r.sh, lead.row, r.upCol);
         let delNote = '';
-        try { deleteCalendarEvent_(cfg, resched.oldEventId); } catch (e) { delNote = '\n⚠️ לא הצלחתי למחוק את הפגישה הישנה ביומן – כדאי למחוק ידנית'; }
+        try { deleteCalendarEvent_(cfg, resched.oldEventId); } catch (e) { delNote = '\n⚠️ לא הצלחתי למחוק את הפגישה הישנה ביומן - כדאי למחוק ידנית'; }
         delete links[resched.oldEventId];
         done[resched.oldEventId] = Date.now();   // שלא ייחשב כ"ביטול"
         SpreadsheetApp.flush();
@@ -355,7 +355,7 @@ function scanZoomBookingsCore_(via) {
         syncRewards_(r2.sh, r2.leads, [resched.oldIso.slice(0, 7), iso.slice(0, 7)], false);
         r = readLeads_(cfg);
         notify_('zoom_moved', { name: lead.name, when: start, link: '#/lead/' + lead.id });
-        sendTelegramLiel_('🔁 <b>זום הוזז – ' + esc_(lead.name) + '</b>\n' + fmtWhen_(new Date(resched.oldStart)) + ' ← ' + fmtWhen_(start) + delNote +
+        sendTelegramLiel_('🔁 <b>זום הוזז - ' + esc_(lead.name) + '</b>\n' + fmtWhen_(new Date(resched.oldStart)) + ' ← ' + fmtWhen_(start) + delNote +
           (addedEmailR ? '\n📧 נוסף מייל לליד: ' + esc_(addedEmailR) : ''),
           [{ text: 'פתח כרטיס ליד', url: appUrl + '#/lead/' + lead.id }]);
         seen[key] = start.getTime();
@@ -373,7 +373,7 @@ function scanZoomBookingsCore_(via) {
         syncRewards_(r2.sh, r2.leads, [iso.slice(0, 7)], false);
         notify_('zoom_booked', { name: lead.name, when: start, link: '#/lead/' + lead.id });
         sendTelegramLiel_('📅 <b>זום חדש נקבע</b>\n' + esc_(lead.name) + '\n' + fmtWhen_(start) +
-          (match.viaPending ? '\nℹ️ שויך לפי "קביעת זום" מהכרטיס – בפגישה ביומן לא היה מייל/טלפון של הליד. כדאי לוודא.' : '') +
+          (match.viaPending ? '\nℹ️ שויך לפי "קביעת זום" מהכרטיס - בפגישה ביומן לא היה מייל/טלפון של הליד. כדאי לוודא.' : '') +
           (addedEmail ? '\n📧 נוסף מייל לליד: ' + esc_(addedEmail) : ''),
           [{ text: 'פתח כרטיס ליד', url: appUrl + '#/lead/' + lead.id }]);
         // כמה זמן עבר מהקביעה ביומן עד שהליד עודכן
@@ -382,9 +382,9 @@ function scanZoomBookingsCore_(via) {
           createdAt: created, updatedAt: Date.now(), seconds: created ? Math.round((Date.now() - created) / 1000) : null });
       } else {
         const reason = lead ? 'לליד כבר רשום תאריך זום אחר (' + fmtDate_(parseIso_(lead.zoomDate)) + ')'
-          : match.ambiguous ? 'נמצאו כמה לידים מתאימים – צריך לבחור ידנית'
-          : match.multiPending ? 'כמה קביעות ממתינות באותו זמן (' + match.multiPending.join(', ') + ') – צריך לבחור ידנית'
-          : info.bookedByStaff ? 'הפגישה נקבעה עם הפרטים של שי ולא של הליד – צריך לשייך ידנית'
+          : match.ambiguous ? 'נמצאו כמה לידים מתאימים - צריך לבחור ידנית'
+          : match.multiPending ? 'כמה קביעות ממתינות באותו זמן (' + match.multiPending.join(', ') + ') - צריך לבחור ידנית'
+          : info.bookedByStaff ? 'הפגישה נקבעה עם הפרטים של שי ולא של הליד - צריך לשייך ידנית'
           : 'לא נמצא ליד עם המייל/הטלפון/השם של המזמין';
         alerts.push({
           key: key, start: start.getTime(), title: ev.getTitle(), name: info.name,
@@ -392,8 +392,8 @@ function scanZoomBookingsCore_(via) {
           leadId: lead ? lead.id : '', leadRow: lead ? lead.row : 0, createdAt: Date.now(),
         });
         // כותרת נפרדת מ"זום נקבע" רגיל – שיהיה ברור מהפוש שצריך לשייך
-        notify_('zoom_booked', { title: '📅 זום לשיוך – ' + shortName_(info.name || ev.getTitle()) + ' · ' + whenText_(start), text: reason, link: '#/zooms' });
-        sendTelegramLiel_('📅 <b>זום חדש נקבע – צריך שיוך ידני</b>\n' + esc_(info.name || ev.getTitle()) + '\n' + fmtWhen_(start) + '\n' + esc_(reason),
+        notify_('zoom_booked', { title: '📅 זום לשיוך - ' + shortName_(info.name || ev.getTitle()) + ' · ' + whenText_(start), text: reason, link: '#/zooms' });
+        sendTelegramLiel_('📅 <b>זום חדש נקבע - צריך שיוך ידני</b>\n' + esc_(info.name || ev.getTitle()) + '\n' + fmtWhen_(start) + '\n' + esc_(reason),
           [{ text: 'פתח באפליקציה', url: appUrl + '#/zooms' }]);
       }
       seen[key] = start.getTime();
@@ -416,13 +416,13 @@ function applyCancel_(cfg, r, link, appUrl, note) {
   const lead = r.leads.filter(function (l) { return l.id === link.leadId; })[0] || null;
   const btn = lead ? [{ text: 'פתח כרטיס ליד', url: appUrl + '#/lead/' + lead.id }] : [];
   notify_('zoom_cancelled', { name: lead ? lead.name : link.name, link: lead ? '#/lead/' + lead.id : '#/leads' });
-  const head = '❌ <b>זום בוטל – ' + esc_(lead ? lead.name : link.name) + '</b>\n' + fmtWhen_(new Date(link.start)) + (note ? '\n' + note : '');
-  if (!lead) { sendTelegramLiel_(head + '\nהליד לא נמצא בגיליון – לא שיניתי כלום', btn); return r; }
+  const head = '❌ <b>זום בוטל - ' + esc_(lead ? lead.name : link.name) + '</b>\n' + fmtWhen_(new Date(link.start)) + (note ? '\n' + note : '');
+  if (!lead) { sendTelegramLiel_(head + '\nהליד לא נמצא בגיליון - לא שיניתי כלום', btn); return r; }
   if (String(lead.zoomResult || '').trim()) {
-    sendTelegramLiel_(head + '\nכבר יש תוצאת זום ("' + esc_(lead.zoomResult) + '") – לא שיניתי כלום', btn); return r;
+    sendTelegramLiel_(head + '\nכבר יש תוצאת זום ("' + esc_(lead.zoomResult) + '") - לא שיניתי כלום', btn); return r;
   }
   if (lead.zoomDate && lead.zoomDate !== link.iso) {
-    sendTelegramLiel_(head + '\nבגיליון רשום תאריך זום אחר (' + fmtDate_(parseIso_(lead.zoomDate)) + ') – לא שיניתי כלום', btn); return r;
+    sendTelegramLiel_(head + '\nבגיליון רשום תאריך זום אחר (' + fmtDate_(parseIso_(lead.zoomDate)) + ') - לא שיניתי כלום', btn); return r;
   }
   setDateCell_(r.sh, lead.row, COL_.zoomDate, null);
   const newStatus = !isFinal_(lead.status) ? 'פגישה בוטלה' : '';   // סטטוס סופי (לא מעוניין וכו') לא נדרס
@@ -460,7 +460,7 @@ function actionCancelZoom_(req, ctx) {
   withLock_(function () {
     const links = readJsonProp_(ZOOM_LINKS_KEY_, {});
     const link = links[req.eventId];
-    if (!link || link.leadId !== req.id) throw apiError_('STALE', 'הפגישה כבר לא משויכת לליד הזה – רענני');
+    if (!link || link.leadId !== req.id) throw apiError_('STALE', 'הפגישה כבר לא משויכת לליד הזה - רענני');
     try { deleteCalendarEvent_(cfg, req.eventId); } catch (e) {
       throw apiError_('ERROR', 'לא הצלחתי למחוק את הפגישה ביומן: ' + (e.message || e));
     }
@@ -556,7 +556,7 @@ function authorizeCalendarWrite() {
   console.log('הרשאות שניתנו: ' + (grantedScopes_() || '(לא ידוע)'));
   CacheService.getScriptCache().remove('cal_write_v1');
   const r = calendarWriteProbe_();
-  console.log(r.ok ? '✅ יש הרשאת כתיבה ליומן – "ביטול פגישה" ו"שינוי מועד" מהאפליקציה יעבדו.' : '❌ אין הרשאת כתיבה ליומן: ' + r.error);
+  console.log(r.ok ? '✅ יש הרשאת כתיבה ליומן - "ביטול פגישה" ו"שינוי מועד" מהאפליקציה יעבדו.' : '❌ אין הרשאת כתיבה ליומן: ' + r.error);
 }
 
 /**

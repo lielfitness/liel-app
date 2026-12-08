@@ -60,6 +60,8 @@ const ACTIONS = {
   gapClear:       { roles: ['admin'], fn: actionGapClear_ },
   coachAdd:       { roles: ['admin'], fn: actionCoachAdd_ },
   coachMinus:     { roles: ['admin'], fn: actionCoachMinus_ },
+  coachEdit:      { roles: ['admin'], fn: actionCoachEdit_ },
+  coachEditPreview: { roles: ['admin'], fn: actionCoachEditPreview_ },
   anomClear:      { roles: ['admin'], fn: actionAnomClear_ },
   invClear:       { roles: ['admin'], fn: actionInvClear_ },
   onbPopupClose:  { roles: ['admin'], fn: actionOnbPopupClose_ },
@@ -178,7 +180,7 @@ function roleOf_(email, cfg) {
 // ---------- מדידת זמני שמירה (לבדיקת מהירות) ----------
 const PERF_ON_ = false;   // כבוי (2026-11-11): המדידה הסתיימה – לא נרשמות שורות זמנים ו-propsSize; netFail ממשיך להירשם
 const PERF_ACTIONS_ = { updateLead: 1, markAttempt: 1, undo: 1, redo: 1, coachAdd: 1, coachMinus: 1,
-  lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
+  lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, coachEdit: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
   finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1,
   addLead: 1, deleteLead: 1, cancelZoom: 1, pendingBooking: 1, runMeetings: 1, onboard: 1, onboardRerun: 1, reminderSave: 1, reminderSet: 1,
   remCatSave: 1, remCatDelete: 1 };
@@ -323,7 +325,7 @@ function opDoneAdd_(opId) {
     if (!WITHLOCK_ON_) { lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) lock = null; }
     const id = String(opId).replace(/\s/g, '');
     if (opDay_(id) === 'x') return;   // מזהה לא בפורמט – לא נרשם
-    if (CacheService.getScriptCache().get('opdone_block')) { console.warn('opDone: הרישום עצור – ה-Properties קרובים לגבול'); return; }
+    if (CacheService.getScriptCache().get('opdone_block')) { console.warn('opDone: הרישום עצור - ה-Properties קרובים לגבול'); return; }
     const sh = opShards_(id, true);
     if (sh.list.some(function (x) { return (' ' + x.v + ' ').indexOf(' ' + id + ' ') >= 0; })) { OPDONE_SEEN_[id] = 1; return; }
     const p = PropertiesService.getScriptProperties();
@@ -391,7 +393,7 @@ function opDupOut_(dup, ctx) {
 
 /** כמה שינויים ברצף, לפי הסדר (כשיוצאים מהאפליקציה / בפתיחה הבאה). שינוי שכבר הוחל – מדולג. */
 const BATCH_OK_ = { updateLead: 1, markAttempt: 1, undo: 1, redo: 1, coachAdd: 1, coachMinus: 1,
-  lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
+  lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, coachEdit: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
   finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1, reminderSave: 1, reminderSet: 1,
   remCatSave: 1, remCatDelete: 1 };
 /**
@@ -399,7 +401,7 @@ const BATCH_OK_ = { updateLead: 1, markAttempt: 1, undo: 1, redo: 1, coachAdd: 1
  * גם אם הגיעה פעמיים (שליחה ביציאה מהאפליקציה בזמן שהבקשה המקורית עוד רצה, או שליחה חוזרת בפתיחה).
  * לפעולות שהיו בתור קודם (updateLead וכו') יש בדיקה משלהן, בתוך הנעילה.
  */
-const OP_ONCE_ = { lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
+const OP_ONCE_ = { lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, coachEdit: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
   finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1, reminderSave: 1, reminderSet: 1,
   remCatSave: 1, remCatDelete: 1 };
 function runAction_(action, req, ctx) {

@@ -376,7 +376,7 @@ function remCalSync_(x, had, prevWant) {
     }
     return { ok: true };
   } catch (e) {
-    console.warn('יומן – תזכורת ' + x.id + ': ' + (e && e.message || e));
+    console.warn('יומן - תזכורת ' + x.id + ': ' + (e && e.message || e));
     return { error: String(e && e.message || e).slice(0, 200) };
   }
 }

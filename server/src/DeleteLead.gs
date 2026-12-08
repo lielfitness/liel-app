@@ -35,7 +35,7 @@ function deleteLeadCore_(ctx, row, id, name, phone, force) {
   const loc = locateLead_(ctx.cfg, row, id);
   const lead = loc.lead;
   if (normName_(lead.name) !== normName_(name) || phoneKey_(lead.phone) !== phoneKey_(phone)) {
-    throw apiError_('STALE', 'השם או הטלפון בשורה לא תואמים – רענן את הרשימה ונסה שוב. לא מחקתי כלום.');
+    throw apiError_('STALE', 'השם או הטלפון בשורה לא תואמים - רענן את הרשימה ונסה שוב. לא מחקתי כלום.');
   }
   const fz = futureZoomByLead_()[lead.id];
   if (fz && !force) return { needsConfirm: true, zoomStart: fz.start };
@@ -54,7 +54,7 @@ function deleteLeadCore_(ctx, row, id, name, phone, force) {
   // 2) וידוא שההעתקה הצליחה – ורק אז מחיקה
   const chk = arch.getRange(target, DELETED_META_ + 1, 1, COL_.phone).getDisplayValues()[0];
   if (normName_(chk[COL_.name - 1]) !== normName_(lead.name) || phoneKey_(chk[COL_.phone - 1]) !== phoneKey_(lead.phone)) {
-    throw apiError_('ERROR', 'ההעתקה ללשונית "' + DELETED_TAB_ + '" לא הצליחה – לא מחקתי כלום');
+    throw apiError_('ERROR', 'ההעתקה ללשונית "' + DELETED_TAB_ + '" לא הצליחה - לא מחקתי כלום');
   }
   sh.deleteRow(lead.row);
   return { entry: { kind: 'delete', leadId: lead.id, row: lead.row, name: lead.name, phone: lead.phone, archRow: target, width: width, desc: 'מחיקת ליד', changes: [] } };
@@ -75,5 +75,5 @@ function restoreDeleted_(ctx, e) {
   arch.getRange(e.archRow, DELETED_META_ + 1, 1, e.width).copyTo(sh.getRange(target, 1, 1, e.width));
   arch.getRange(e.archRow, 3).setValue('שוחזר');
   SpreadsheetApp.flush();
-  return { done: true, message: 'בוטל: מחיקת ' + e.name + ' – הליד הוחזר לסוף הגיליון (שורה ' + target + ')', restoredRow: target, leadId: e.leadId };
+  return { done: true, message: 'בוטל: מחיקת ' + e.name + ' - הליד הוחזר לסוף הגיליון (שורה ' + target + ')', restoredRow: target, leadId: e.leadId };
 }

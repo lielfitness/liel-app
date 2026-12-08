@@ -23,8 +23,8 @@ function finCall_(action, params) {
 function checkFinanceLink() {
   try {
     const d = finCall_('ping');
-    console.log(d.sheet ? '✅ החיבור לסקריפט הפגישות תקין – הגיליון: ' + d.sheet
-      : '⚠️ החיבור תקין, אבל הסקריפט לא מוצא את הגיליון כשהוא רץ כ-Web App – צריך תיקון לפני שממשיכים');
+    console.log(d.sheet ? '✅ החיבור לסקריפט הפגישות תקין - הגיליון: ' + d.sheet
+      : '⚠️ החיבור תקין, אבל הסקריפט לא מוצא את הגיליון כשהוא רץ כ-Web App - צריך תיקון לפני שממשיכים');
   } catch (e) {
     console.log('❌ ' + e.message);
   }
@@ -170,7 +170,7 @@ function actionOnline_(req, ctx) {
       for (let i = vals.length - 1; i >= 0; i--) {
         if (String(vals[i][0]).trim() === String(req.name || '').trim() && Number(vals[i][1]) === Number(req.amount)) { row = i + 2; break; }
       }
-      if (!row) throw apiError_('NOT_FOUND', 'לא נמצא ברשימה – אולי כבר הוסר');
+      if (!row) throw apiError_('NOT_FOUND', 'לא נמצא ברשימה - אולי כבר הוסר');
       // לא מחיקה סופית (ליאל, 24/11/2026): השורה עוברת לארכיון, ונמחקת מכאן רק אחרי שהעותק נשמר
       const width = Math.max(3, sh.getLastColumn());
       archiveRow_(finSs_(), ONLINE_ARCH_TAB_, sh.getRange(1, 1, 1, width).getValues()[0], sh.getRange(row, 1, 1, width).getValues()[0], ctx);
@@ -199,7 +199,7 @@ function archiveRow_(ss, tab, head, vals, ctx) {
   SpreadsheetApp.flush();
   const back = sh.getRange(at, 1, 1, row.length).getValues()[0];
   const same = vals.every(function (v, i) { return String(v instanceof Date ? v.getTime() : v) === String(back[i] instanceof Date ? back[i].getTime() : back[i]); });
-  if (!same) throw apiError_('SERVER', 'העותק לארכיון לא נשמר כמו שצריך – לא מחקתי');
+  if (!same) throw apiError_('SERVER', 'העותק לארכיון לא נשמר כמו שצריך - לא מחקתי');
 }
 /** מחיקת מאמן מ"תפעול" לארכיון. רק תאים A–D של המאמן (E–F בתפעול הם רשימה נפרדת – לא נוגעים) */
 function actionCoachDelete_(req, ctx) {
@@ -212,8 +212,8 @@ function actionCoachDelete_(req, ctx) {
     const vals = n > 0 ? sh.getRange(2, 1, n, 4).getValues() : [];
     let row = 0;
     for (let i = 0; i < vals.length; i++) if (String(vals[i][0]).trim() === name) { row = i + 2; break; }
-    if (!row) throw apiError_('NOT_FOUND', 'המאמן לא נמצא בתפעול – אולי כבר נמחק');
-    if (req.email && String(vals[row - 2][1]).toLowerCase().indexOf(String(req.email).toLowerCase()) < 0) throw apiError_('STALE', 'השורה בתפעול השתנתה – לא מחקתי');
+    if (!row) throw apiError_('NOT_FOUND', 'המאמן לא נמצא בתפעול - אולי כבר נמחק');
+    if (req.email && String(vals[row - 2][1]).toLowerCase().indexOf(String(req.email).toLowerCase()) < 0) throw apiError_('STALE', 'השורה בתפעול השתנתה - לא מחקתי');
     archiveRow_(ss, COACH_ARCH_TAB_, sh.getRange(1, 1, 1, 4).getValues()[0], vals[row - 2], ctx);
     sh.getRange(row, 1, 1, 4).deleteCells(SpreadsheetApp.Dimension.ROWS);
   });
@@ -249,6 +249,60 @@ function actionCoachRenew_(req, ctx) {
   CacheService.getScriptCache().remove('coach_v1');
   return r;
 }
+/**
+ * עריכת מאמן (08/12/2026): שם/מיילים בתפעול + השם ב"יומן פגישות" (בסקריפט הפגישות, בנעילה אחת).
+ * כאן: "נקה" של "3 שבועות בלי פגישה" עובר לשם החדש, ואם ליאל סימן – גם שם הקובץ המשותף "ליווי מקצועי - <שם>" בדרייב.
+ */
+function actionCoachEdit_(req, ctx) {
+  const r = finCall_('coachEdit', { name: String(req.name || ''), email: String(req.email || '').split(/[,;\s]+/)[0], newName: String(req.newName || ''), emails: String(req.emails || '') });
+  CacheService.getScriptCache().removeAll(['coach_v1', COACH_CNT_CACHE_]);
+  if (!r || !r.changed || !r.changedName) return Object.assign({ file: null }, r);
+  const oldName = r.oldName, nn = r.newName;
+  try {   // "נקה" ב-3 שבועות (מפתח: שם|פגישה אחרונה) + הרשימה השמורה
+    const g = sysRows_('gapClear');
+    g.rows.forEach(function (row, i) {
+      if (String(row[0]).indexOf(oldName + '|') === 0) g.sh.getRange(i + 2, 1, 1, 3).setValues([[nn + String(row[0]).slice(oldName.length), row[1], nn]]);
+    });
+    const gd = readJsonProp_('GAP_DATA', null);
+    if (gd && gd.rows) { gd.rows.forEach(function (x) { if (x.name === oldName) x.name = nn; }); writeJsonProp_('GAP_DATA', gd); }
+  } catch (e) { console.warn('coachEdit gap: ' + e); }
+  let file = null;
+  if (req.renameFile) file = coachFileRename_(oldName, nn, (r.oldEmails || []).concat(r.emails || []));   // הקובץ שותף עם המייל הקודם
+  return Object.assign({ file: file }, r);
+}
+/** הקובץ המשותף של המאמן בדרייב. בפועל (בדיקה 08/12/2026) כל הקבצים – פרימיום ובייסיק – נקראים "ליווי מקצועי - <שם>"
+ *  (כך יוצר אותם סקריפט הקליטה); יש גם קובץ ישן אחד "ליווי מקצועי פרימיום - <שם>". "עותק של…" ושאר הקבצים – לא נחשבים.
+ *  נחשב רק קובץ שמשותף עם אחד המיילים של המאמן (או קובץ יחיד כשאין מייל). state: found / none / notShared / error */
+function coachFileFind_(name, emails) {
+  try {
+    const found = [];
+    ['ליווי מקצועי - ', 'ליווי מקצועי פרימיום - '].forEach(function (pre) {
+      const it = DriveApp.getFilesByName(pre + name);
+      while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) found.push({ f: f, pre: pre }); }
+    });
+    if (!found.length) return { state: 'none', files: [], note: 'לא נמצא בדרייב קובץ בשם "ליווי מקצועי - ' + name + '"' };
+    const mine = emails.length ? found.filter(function (x) {
+      try { return x.f.getEditors().concat(x.f.getViewers()).some(function (u) { return emails.indexOf(String(u.getEmail() || '').toLowerCase()) >= 0; }); } catch (e) { return false; }
+    }) : (found.length === 1 ? found : []);
+    if (!mine.length) return { state: 'notShared', files: [], note: 'נמצא קובץ "' + found[0].pre + name + '", אבל הוא לא משותף עם המייל של המאמן' };
+    return { state: 'found', files: mine, note: mine.map(function (x) { return '"' + x.pre + name + '"'; }).join(', ') };
+  } catch (e) { return { state: 'error', files: [], note: 'הבדיקה בדרייב נכשלה: ' + String(e.message || e).slice(0, 120) }; }
+}
+function coachFileRename_(oldName, nn, emails) {
+  const r = coachFileFind_(oldName, emails);
+  if (r.state !== 'found') return { renamed: 0, note: r.note + ' - שם הקובץ לא שונה' };
+  try {
+    r.files.forEach(function (x) { x.f.setName(x.pre + nn); });
+    return { renamed: r.files.length, note: 'שם הקובץ המשותף שונה ל"' + r.files[0].pre + nn + '"' };
+  } catch (e) { return { renamed: 0, note: 'שינוי שם הקובץ נכשל: ' + String(e.message || e).slice(0, 120) }; }
+}
+/** לפני עריכת שם מאמן – קריאה בלבד: שורות ביומן (מדויק / דומה), לשוניות נוספות עם השם, והקובץ המשותף בדרייב */
+function actionCoachEditPreview_(req, ctx) {
+  const r = finCall_('coachEditPreview', { name: String(req.name || '') }) || {};
+  const f = coachFileFind_(r.name, (r.emails || []).map(function (e) { return String(e).toLowerCase(); }));
+  r.file = { state: f.state, note: f.note };
+  return r;
+}
 /** "🔄 עדכן עכשיו" בפיננסים: מתחיל את הסנכרון המלא בסקריפט הפיננסים (ברקע). כבר רץ – מחזיר את הריצה הקיימת. */
 function actionFinSync_(req, ctx) { return finCall_('syncStart'); }
 /** מצב הסנכרון: running / done / error (+ זמנים, סיבה) */
@@ -259,11 +313,11 @@ function actionFinSyncStatus_(req, ctx) {
 }
 function actionRunMeetings_(req, ctx) {
   try { finCall_('run'); } catch (e) {
-    if (/timed? ?out|timeout|deadline/i.test(String(e.message))) return { ran: true, message: 'ההורדה עדיין רצה – הסיכום יגיע בטלגרם' };
+    if (/timed? ?out|timeout|deadline/i.test(String(e.message))) return { ran: true, message: 'ההורדה עדיין רצה - הסיכום יגיע בטלגרם' };
     throw e;
   }
   CacheService.getScriptCache().remove('coach_v1');
-  return { ran: true, message: 'ההורדה הסתיימה – הסיכום נשלח בטלגרם' };
+  return { ran: true, message: 'ההורדה הסתיימה - הסיכום נשלח בטלגרם' };
 }
 
 // ---------- פיננסים ----------
@@ -379,12 +433,12 @@ function actionFinDecide_(req, ctx) {
   finLock_(function () {
     const sh = finTab_(finSs_(), 'tx');
     const row = txRow_(sh, String(req.id || ''));
-    if (!row) throw apiError_('NOT_FOUND', 'השורה לא נמצאה ב"תנועות" – אולי העדכון השבועי שינה אותה');
+    if (!row) throw apiError_('NOT_FOUND', 'השורה לא נמצאה ב"תנועות" - אולי העדכון השבועי שינה אותה');
     const rng = sh.getRange(row, 1, 1, 11);
     const cur = rng.getDisplayValues()[0];
     if (req.undo) {
       const p = req.undo;
-      if (cur[TX_.biz - 1] !== p.wrote) throw apiError_('STALE', 'השורה שונתה מאז – לא החזרתי');
+      if (cur[TX_.biz - 1] !== p.wrote) throw apiError_('STALE', 'השורה שונתה מאז - לא החזרתי');
       sh.getRange(row, TX_.cat).setValue(p.cat);
       sh.getRange(row, TX_.biz).setValue(p.biz);
       sh.getRange(row, TX_.note).setValue(p.note);
@@ -397,7 +451,7 @@ function actionFinDecide_(req, ctx) {
     const biz = req.business === true;
     const isBit = bitPending || (cur[TX_.type - 1] === 'הכנסה' && /ביט/.test(cur[TX_.source - 1] + ' ' + cur[TX_.desc - 1]));
     const note = 'החלטת ליאל ' + Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy') + ' (מהאפליקציה): ' + (biz ? 'עסקי' : 'פרטי') +
-      (isBit ? ' – החלטה חד-פעמית (ביט), לא להפוך לכלל' : '');
+      (isBit ? ' - החלטה חד-פעמית (ביט), לא להפוך לכלל' : '');
     const prev = { cat: cur[TX_.cat - 1], biz: cur[TX_.biz - 1], note: cur[TX_.note - 1] };
     sh.getRange(row, TX_.biz).setValue(biz ? 'כן' : 'לא');
     if (!biz) sh.getRange(row, TX_.cat).setValue('פרטי');
@@ -586,7 +640,7 @@ function actionDebtClear_(req, ctx) {
   if (!(amount >= 0) || !isFinite(amount)) throw apiError_('BAD_REQUEST', 'סכום לא תקין בשורת החוב');
   if (!/^\d{1,2}\/\d{1,2}/.test(date)) throw apiError_('BAD_REQUEST', 'חסר תאריך בשורת החוב');
   const reason = debtNameless_(name, amount) ? debtReason_(req.extra) : '';
-  if (debtNameless_(name, amount) && !reason) throw apiError_('BAD_REQUEST', 'שורה בלי שם ובלי סיבת כישלון – אין לפי מה לזהות אותה');
+  if (debtNameless_(name, amount) && !reason) throw apiError_('BAD_REQUEST', 'שורה בלי שם ובלי סיבת כישלון - אין לפי מה לזהות אותה');
   const key = debtKey_(type, name, amount, date, reason);
   let out = null;
   finLock_(function () {
@@ -649,7 +703,7 @@ function actionFinRemoveManual_(req, ctx) {
     const r = sh.getRange(row, 1, 1, 11).getDisplayValues()[0];
     const amount = Number(String(r[TX_.amount - 1]).replace(/[,₪\s]/g, ''));
     if (String(r[TX_.desc - 1]).trim() !== String(req.desc || '').trim() || amount !== Number(req.amount) || r[TX_.biz - 1] !== 'כן') {
-      throw apiError_('STALE', 'השורה שונתה מאז שנוספה (אולי ע"י העדכון השבועי) – לא מחקתי');
+      throw apiError_('STALE', 'השורה שונתה מאז שנוספה (אולי ע"י העדכון השבועי) - לא מחקתי');
     }
     sh.deleteRow(row);
     out = { ok: true };
@@ -838,7 +892,7 @@ function actionCoachMinus_(req, ctx) {
 
 /** ↶/↷ להוספת מאמן ולהורדת פגישה (נקרא מתוך undoRedo_, בתוך הנעילה) */
 function coachUndoRedo_(e, to, verb, ctx) {
-  const say = function (what) { return verb + ': ' + what + ' – ' + e.name; };
+  const say = function (what) { return verb + ': ' + what + ' - ' + e.name; };
   try {
     if (e.kind === 'coachAdd') {
       finCall_('coachAddUndo', { row: e.row, name: e.name, email: e.email });
@@ -847,7 +901,7 @@ function coachUndoRedo_(e, to, verb, ctx) {
     }
     if (e.kind === 'coachAddRedo') {
       const r = finCall_('coachAdd', { name: e.name, email: e.email, n: e.n });
-      if (r.exists) return { done: false, message: e.name + ' כבר ברשימה – לא הוספתי שוב' };
+      if (r.exists) return { done: false, message: e.name + ' כבר ברשימה - לא הוספתי שוב' };
       pushStack_(to, ctx.email, { kind: 'coachAdd', row: r.row, name: e.name, email: e.email, n: e.n, desc: 'הוספת מאמן', changes: [] });
       return { done: true, message: say('הוספת מאמן'), coach: true };
     }

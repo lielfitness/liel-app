@@ -195,7 +195,7 @@ function openMonths_() {
 
 function lockedWarning_(locked) {
   return locked.length
-    ? 'החודש ' + locked.join(', ') + ' נעול (כבר שולם) – התגמול ב-S לא שונה. אם צריך תיקון, עדכנו ידנית.'
+    ? 'החודש ' + locked.join(', ') + ' נעול (כבר שולם) - התגמול ב-S לא שונה. אם צריך תיקון, עדכנו ידנית.'
     : '';
 }
 

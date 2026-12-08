@@ -42,7 +42,7 @@ const SYS_TABS_ = {
   slowRuns:  { name: 'ריצות איטיות', head: ['זמן', 'משך', 'שלבים', 'בדיקת עדכון (Drive)', 'קריאת סוף הגיליון', 'קריאה מלאה', 'המתנה לנעילה', 'כתיבה', 'שליחת התראה'] },
   onbTiming: { name: 'מדידת קליטה', head: ['מזהה תגובה', 'שם', 'נשלח', 'עד הקריאה לשרת', 'עד ה-Push', 'עד הפופ-אפ על המסך', 'דרך', 'פירוט בשרת'] },
   pushLog:   { name: 'יומן Push', head: ['זמן', 'זמן (טקסט)', 'משתמש', 'סוג', 'כותרת', 'מכשיר', 'תוצאה', 'קוד', 'פרטים'] },
-  usage:     { name: 'שימוש טריגרים', head: ['שעה', 'אפליקציה היום (דק׳)', 'פיננסים היום (דק׳)', 'בדיקת לידים (כל דקה)', 'יציאה מוקדמת', 'סריקת זומים', 'עריכה בגיליון', 'פילוח הבדיקה של כל דקה', 'פיננסים – פילוח', 'יום קודם'] },
+  usage:     { name: 'שימוש טריגרים', head: ['שעה', 'אפליקציה היום (דק׳)', 'פיננסים היום (דק׳)', 'בדיקת לידים (כל דקה)', 'יציאה מוקדמת', 'סריקת זומים', 'עריכה בגיליון', 'פילוח הבדיקה של כל דקה', 'פיננסים - פילוח', 'יום קודם'] },
 };
 const NOTIF_KEEP_DAYS_ = 60;
 const PUSH_LOG_KEEP_DAYS_ = 30;   // יומן Push – 30 יום (ליאל, 17/11/2026)
@@ -131,7 +131,7 @@ function notify_(type, p, opts) {
     const now = new Date();
     // הכותרת כוללת את השם (נראה ישר במסך הנעול): "📅 זום נקבע – דנה כהן · שלישי 28/10 14:30"
     const nm = shortName_(p.name);
-    const title = p.title || (t.icon + ' ' + t.label + (nm ? ' – ' + nm : '') + (p.when ? ' · ' + whenText_(p.when) : ''));
+    const title = p.title || (t.icon + ' ' + t.label + (nm ? ' - ' + nm : '') + (p.when ? ' · ' + whenText_(p.when) : ''));
     const body = p.text ? String(p.text) : '';
     // שעות שקט (23:00–07:00) לסוגים שמסומנים quiet: נשמר בפעמון עכשיו, ה-Push יוצא ב-07:00 (מאוחד)
     const hold = t.quiet && !opts.noQuiet && isQuietHour_(now);
@@ -274,7 +274,7 @@ function myDevices_(email) {
 }
 
 function actionPushRegister_(req, ctx) {
-  if (ctx.role !== ctx.realRole) throw apiError_('BAD_REQUEST', 'בתצוגה "כמו שי" אי אפשר להפעיל התראות – חזרו לתצוגה שלכם');
+  if (ctx.role !== ctx.realRole) throw apiError_('BAD_REQUEST', 'בתצוגה "כמו שי" אי אפשר להפעיל התראות - חזרו לתצוגה שלכם');
   const token = String(req.token || '').trim();
   if (token.length < 20 || token.length > 4096) throw apiError_('BAD_REQUEST', 'מזהה מכשיר לא תקין');
   const d = sysRows_('devices');
@@ -326,7 +326,7 @@ function fcmAuth_() {
     method: 'post', muteHttpExceptions: true,
     payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + claim + '.' + sig },
   });
-  if (res.getResponseCode() !== 200) throw new Error('Firebase: התחברות נכשלה (' + res.getResponseCode() + ') – בדקו את FCM_SERVICE_ACCOUNT');
+  if (res.getResponseCode() !== 200) throw new Error('Firebase: התחברות נכשלה (' + res.getResponseCode() + ') - בדקו את FCM_SERVICE_ACCOUNT');
   const at = JSON.parse(res.getContentText()).access_token;
   cache.put('fcm_at1', at, 3000);
   return { token: at, project: sa.project_id };
@@ -366,7 +366,7 @@ function pushToUser_(email, n) {
     if (gone) removeDevice_(devs[i][1]);
     else out.error = 'Firebase ' + code + ': ' + txt.slice(0, 200);
     console.warn('FCM ' + code + ' ' + txt.slice(0, 300));
-    log.push([email, n, dev, gone ? 'המכשיר לא רשום יותר – נמחק' : 'נכשל', code, txt.slice(0, 300)]);
+    log.push([email, n, dev, gone ? 'המכשיר לא רשום יותר - נמחק' : 'נכשל', code, txt.slice(0, 300)]);
     bad.push(dev + ': ' + (gone ? 'המכשיר כבר לא רשום בגוגל (נמחק מהרשימה)' : 'Firebase ' + code));
   });
   pushLog_(log);
@@ -461,18 +461,18 @@ function sendCoachEnding_(last, done, opts) {
     .concat(done.map(function (n) { return { n: n, t: 'הליווי הסתיים', f: 'done' }; }));
   if (!all.length) return 0;
   if (all.length === 1) {
-    return notify_('coach_ending', { title: '🏁 ' + all[0].n + ' – ' + all[0].t, link: '#/coaches/' + all[0].f }, opts);
+    return notify_('coach_ending', { title: '🏁 ' + all[0].n + ' - ' + all[0].t, link: '#/coaches/' + all[0].f }, opts);
   }
   return notify_('coach_ending', { title: '🏁 ' + all.length + ' מאמנים: ' + all.map(function (x) { return x.n; }).join(', '),
-    text: all.map(function (x) { return x.n + ' – ' + x.t; }).join(' · '), link: '#/coaches/' + (done.length && !last.length ? 'done' : 'low') }, opts);
+    text: all.map(function (x) { return x.n + ' - ' + x.t; }).join(' · '), link: '#/coaches/' + (done.length && !last.length ? 'done' : 'low') }, opts);
 }
 
 /** "שליחת התראות בדיקה" (ליאל): 4 התראות עם נתוני דמה, רק אליו, בלי שעות שקט */
 function actionNotifyTest_(req, ctx) {
   const o = { only: ctx.email, noQuiet: true };
   const n = [
-    notify_('late_cancel', { title: '⚠️ ביטול מאוחר – מאמנת לדוגמה (בדיקה)', text: '28/10 11:00 · בוטל כ-3 שעות לפני · לא חויב (אפשר לחייב ביומן)', link: '#/coaches' }, o),
-    notify_('debt_new', { title: '💳 חיוב נכשל – ללא שם (בדיקה)', text: '₪1,000 · 24/10 · סירוב מחברת האשראי', link: '#/finance/debts' }, o),
+    notify_('late_cancel', { title: '⚠️ ביטול מאוחר - מאמנת לדוגמה (בדיקה)', text: '28/10 11:00 · בוטל כ-3 שעות לפני · לא חויב (אפשר לחייב ביומן)', link: '#/coaches' }, o),
+    notify_('debt_new', { title: '💳 חיוב נכשל - ללא שם (בדיקה)', text: '₪1,000 · 24/10 · סירוב מחברת האשראי', link: '#/finance/debts' }, o),
     sendCoachEnding_(['מאמן לדוגמה (בדיקה)'], [], o),
     notify_('fin_summary', { title: '📊 הסיכום השבועי מוכן (בדיקה)', text: 'אוקטובר: הכנסות ₪59,700 | הוצאות ₪8,615 | נטו ₪25,341 · 2 לבדיקה, 1 חייבים', link: '#/finance' }, o),
   ];
@@ -686,7 +686,7 @@ function createNotifyKey(source) {
   const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   keys[source] = key;
   writeJsonProp_('NOTIFY_KEYS', keys);
-  console.log('🔑 המפתח של "' + source + '" (להעתיק לשולח – Make או סקריפט הפיננסים – לא לשלוח לאף אחד):\n' + key);
+  console.log('🔑 המפתח של "' + source + '" (להעתיק לשולח - Make או סקריפט הפיננסים - לא לשלוח לאף אחד):\n' + key);
 }
 
 /** בודק שההגדרה של Firebase תקינה (בלי לשלוח התראה לאף אחד). */
@@ -694,7 +694,7 @@ function checkPushSetup() {
   const raw = PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT');
   if (!raw) { console.log('❌ חסר FCM_SERVICE_ACCOUNT ב-Script Properties'); return; }
   let sa;
-  try { sa = JSON.parse(raw); } catch (e) { console.log('❌ FCM_SERVICE_ACCOUNT לא נקרא כ-JSON – כנראה הודבק חלקית. הדביקו שוב את כל הקובץ.'); return; }
+  try { sa = JSON.parse(raw); } catch (e) { console.log('❌ FCM_SERVICE_ACCOUNT לא נקרא כ-JSON - כנראה הודבק חלקית. הדביקו שוב את כל הקובץ.'); return; }
   console.log('פרויקט: ' + sa.project_id + ' · חשבון: ' + String(sa.client_email || '').replace(/^(.{6}).*(@.*)$/, '$1…$2'));
   CacheService.getScriptCache().remove('fcm_at1');
   let auth;
@@ -706,8 +706,8 @@ function checkPushSetup() {
     payload: JSON.stringify({ validate_only: true, message: { token: 'bad-token-check', data: { t: 'x' } } }),
   });
   const code = res.getResponseCode();
-  if (code === 400 || code === 200) console.log('✅ Firebase מוגדר נכון – אפשר להפעיל התראות בטלפון');
-  else if (code === 403) console.log('❌ אין הרשאה (403). ב-Firebase: Project settings ← Cloud Messaging – ודאו ש-"Firebase Cloud Messaging API (V1)" במצב Enabled.\n' + res.getContentText().slice(0, 300));
+  if (code === 400 || code === 200) console.log('✅ Firebase מוגדר נכון - אפשר להפעיל התראות בטלפון');
+  else if (code === 403) console.log('❌ אין הרשאה (403). ב-Firebase: Project settings ← Cloud Messaging - ודאו ש-"Firebase Cloud Messaging API (V1)" במצב Enabled.\n' + res.getContentText().slice(0, 300));
   else console.log('❌ Firebase החזיר ' + code + ':\n' + res.getContentText().slice(0, 300));
   const devs = sysRows_('devices').rows.filter(function (r) { return r[1]; });
   console.log('טלפונים רשומים: ' + devs.length);
@@ -733,7 +733,7 @@ function setupNotifications() {
   watchNewLeads();
   console.log('✅ גיליון המערכת: ' + ss.getName() + '\n' + ss.getUrl());
   console.log('✅ בדיקת לידים חדשים כל דקה ' + (has ? '(כבר הייתה פעילה)' : '(הותקנה עכשיו)'));
-  console.log(PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT') ? '✅ Push מוגדר' : 'ℹ️ Push עוד לא מוגדר (FCM_SERVICE_ACCOUNT חסר) – מרכז ההתראות באפליקציה כבר עובד');
+  console.log(PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT') ? '✅ Push מוגדר' : 'ℹ️ Push עוד לא מוגדר (FCM_SERVICE_ACCOUNT חסר) - מרכז ההתראות באפליקציה כבר עובד');
 }
 
 // ---------- יומן Push + התראה למנהל על כשל (ליאל, 17/11/2026) ----------
@@ -772,7 +772,7 @@ function pushAlertAdmin_(email, kind, what, text) {
     const cfg = getConfig_();
     const who = (cfg.names && cfg.names[email]) || (typeof USER_NAMES_BY_ROLE_ !== 'undefined' && USER_NAMES_BY_ROLE_[cfg.users[email]]) || email.split('@')[0];
     Object.keys(cfg.users).filter(function (e) { return cfg.users[e] === 'admin'; }).forEach(function (admin) {
-      notify_('system', { title: '⚠️ ' + what + ' – ' + who, text: text, link: '#/notifs' }, { only: admin, noPush: true });
+      notify_('system', { title: '⚠️ ' + what + ' - ' + who, text: text, link: '#/notifs' }, { only: admin, noPush: true });
     });
   } catch (e) { console.warn('pushAlertAdmin: ' + e); }
 }
@@ -807,7 +807,7 @@ function slowRunLog_(t0) {
     const f = function (k) { return sub[k] != null ? (Math.round(sub[k] / 100) / 10) + 'ש׳' : '—'; };
     const sh = sysTab_('slowRuns');
     sh.appendRow([Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm:ss'), (Math.round(ms / 100) / 10) + 'ש׳', steps,
-      f('drive'), f('sigRead'), f('fullRead'), f('lockWait') + (sub.lockBusy ? ' (תפוסה – דילוג)' : ''), f('write'), f('notify')]);
+      f('drive'), f('sigRead'), f('fullRead'), f('lockWait') + (sub.lockBusy ? ' (תפוסה - דילוג)' : ''), f('write'), f('notify')]);
     if (sh.getLastRow() > 501) sh.deleteRows(2, sh.getLastRow() - 501);
   } catch (e) { console.warn('slowRunLog: ' + e); }
 }
@@ -851,7 +851,7 @@ function onbPing_(req) {
     }
   } catch (e) { console.warn('onbPing status: ' + e); }
   ph.status = Date.now() - tt;
-  if (!r) { onbTiming_(rid, { sent: sent, ping: t, via: 'אין עדיין שורת סטטוס – הגיבוי יטפל' }); return { result: 'ok' }; }
+  if (!r) { onbTiming_(rid, { sent: sent, ping: t, via: 'אין עדיין שורת סטטוס - הגיבוי יטפל' }); return { result: 'ok' }; }
   // 3. מסמנים "טופלה" + הפופ-אפ (מאפיינים בלבד, בלי גיליונות) – לפני ה-Push, כדי שהאפליקציה תמצא אותו מיד
   tt = Date.now();
   const props = PropertiesService.getScriptProperties();
@@ -866,13 +866,13 @@ function onbPing_(req) {
   const cfg = getConfig_();
   const admins = Object.keys(cfg.users).filter(function (e) { return cfg.users[e] === 'admin'; });
   admins.forEach(function (a) {
-    try { pushToUser_(a, { id: 'onb-' + rid.slice(-12), type: 'onboard', title: it.title, body: 'לחיצה – הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(rid) }); } catch (e) { console.warn('push: ' + e); }
+    try { pushToUser_(a, { id: 'onb-' + rid.slice(-12), type: 'onboard', title: it.title, body: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(rid) }); } catch (e) { console.warn('push: ' + e); }
   });
   ph.push = Date.now() - tt;
   const pushAt = Date.now();
   // 5. הכתיבות לגיליונות – אחרי ה-Push: שורה בפעמון (בלי Push נוסף) ומדידת הזמנים
   tt = Date.now();
-  notify_('onboard', { title: it.title, text: 'לחיצה – הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(rid) }, { noPush: true, noQuiet: true, replaceLink: true });
+  notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(rid) }, { noPush: true, noQuiet: true, replaceLink: true });
   ph.writes = Date.now() - tt;
   const sec = function (k) { return k + ' ' + Math.round((ph[k] || 0) / 100) / 10 + 'ש׳'; };
   onbTiming_(rid, { sent: sent, ping: t, push: pushAt, name: it.pop.name, via: 'קריאה מהטופס',

@@ -55,7 +55,7 @@ function healthCheck_() {
   const issues = [];
 
   const calWrite = hasCalendarWrite_();
-  if (!calWrite) issues.push('אין הרשאת כתיבה ליומן – ביטול/שינוי מועד מהאפליקציה לא יעבדו');
+  if (!calWrite) issues.push('אין הרשאת כתיבה ליומן - ביטול/שינוי מועד מהאפליקציה לא יעבדו');
 
   const watchLimit = Math.max(15, watchMin * 2 + 5);
   if (triggers.indexOf('watchNewLeads') < 0) issues.push('הבדיקה של לידים חדשים כבויה');
@@ -84,7 +84,7 @@ function healthCheck_() {
         return { k: k, label: RUN_LABELS_[k], runs: b.runs, avgMs: b.runs ? Math.round(b.ms / b.runs) : 0, totalMin: Math.round(b.ms / 6000) / 10, last: last[k] || null };
       }).concat(Object.keys(fin && fin.day === today ? fin.by || {} : {}).map(function (k) {
         const b = fin.by[k];
-        return { k: 'fin:' + k, label: 'פיננסים – ' + (FIN_LABELS_[k] || k), runs: b.runs, avgMs: b.runs ? Math.round(b.ms / b.runs) : 0, totalMin: Math.round(b.ms / 6000) / 10, last: null };
+        return { k: 'fin:' + k, label: 'פיננסים - ' + (FIN_LABELS_[k] || k), runs: b.runs, avgMs: b.runs ? Math.round(b.ms / b.runs) : 0, totalMin: Math.round(b.ms / 6000) / 10, last: null };
       })),
     },
   };

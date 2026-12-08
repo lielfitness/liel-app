@@ -320,7 +320,7 @@ function locateLead_(cfg, row, id) {
   if (!lead || lead.id !== id) {
     lead = r.leads.filter(function (l) { return l.id === id; })[0];
   }
-  if (!lead) throw apiError_('STALE', 'הליד לא נמצא – אולי השורה השתנתה. רענני את הרשימה.');
+  if (!lead) throw apiError_('STALE', 'הליד לא נמצא - אולי השורה השתנתה. רענני את הרשימה.');
   return { sh: r.sh, upCol: r.upCol, ex: r.ex, lead: lead };
 }
 
@@ -422,7 +422,7 @@ function actionUpdateLead_(req, ctx) {
       if (k === 'status' && v && STATUSES_.indexOf(v) < 0) throw apiError_('BAD_REQUEST', 'סטטוס לא מוכר');
       if ((k === 'status' || k === 'zoomResult') && v && v !== String(lead[k] || '').trim() &&
           allowedValues_([v], ctx.role).length === 0) {
-        throw apiError_('FORBIDDEN', 'אין הרשאה לסמן "' + v + '" – רק ליאל יכול');
+        throw apiError_('FORBIDDEN', 'אין הרשאה לסמן "' + v + '" - רק ליאל יכול');
       }
       if (k === 'zoomResult' && v && ZOOM_RESULTS_.indexOf(v) < 0) throw apiError_('BAD_REQUEST', 'תוצאת זום לא מוכרת');
       if (k === 'zoomDate') {
@@ -595,7 +595,7 @@ function copyToGhosting_(cfg, lead) {
   const width = Math.max(sh.getLastColumn(), 1);
   const headers = sh.getRange(2, 1, 1, width).getDisplayValues()[0].map(normHeader_);
   const idx = function (name) { return headers.indexOf(name); };
-  if (idx('מייל') < 0) return { copied: false, reason: 'בלשונית Ghosting אין עמודת "מייל" – לא הועתק כדי לא לבלגן עמודות' };
+  if (idx('מייל') < 0) return { copied: false, reason: 'בלשונית Ghosting אין עמודת "מייל" - לא הועתק כדי לא לבלגן עמודות' };
 
   const last = sh.getLastRow();
   if (last >= 3) {

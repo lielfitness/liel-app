@@ -473,6 +473,7 @@ button.fin-month { text-align: start; font: inherit; color: inherit; cursor: poi
 .mtable th { text-align: start; font-size: 12px; color: var(--muted, #667); padding: 4px; }
 .mtable tr.total td { border-top: 2px solid var(--line); }
 .debts .debt-note { font-weight: 400; }
+.debts .debt-note.warn { color: var(--danger); font-weight: 700; }   /* "⚠️ לא נבדק מאז…" – הוראות קבע */
 
 /* קליטת מאמן */
 .onb.failed { border-inline-start: 4px solid #b10202; }

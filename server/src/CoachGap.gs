@@ -131,7 +131,7 @@ function actionGapClear_(req, ctx) {
 function authorizeDrive() {
   const it = DriveApp.searchFiles("title contains 'ליווי מקצועי - ' and trashed = false");
   let n = 0; while (it.hasNext() && n < 500) { it.next(); n++; }
-  console.log('✅ יש גישה לדרייב – נמצאו ' + n + ' קבצי "ליווי מקצועי"');
+  console.log('✅ יש גישה לדרייב - נמצאו ' + n + ' קבצי "ליווי מקצועי"');
   const d = computeCoachGap_(true);
   console.log('לא בוצעה פגישה 3 שבועות: ' + d.rows.length + ' מאמנים');
 }

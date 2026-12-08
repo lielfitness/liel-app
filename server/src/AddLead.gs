@@ -67,7 +67,7 @@ function actionAddLead_(req, ctx) {
       upCol = updatedCol_(sh);
       if (upCol) touch_(sh, rowNum, upCol);
     }
-    if (!rowNum) throw apiError_('ERROR', 'הליד נוסף, אבל לא הצלחתי לזהות את השורה – רענני את הרשימה');
+    if (!rowNum) throw apiError_('ERROR', 'הליד נוסף, אבל לא הצלחתי לזהות את השורה - רענני את הרשימה');
 
     const disp = row.slice();
     while (disp.length < Math.max(upCol, LAST_BASE_COL_)) disp.push('');

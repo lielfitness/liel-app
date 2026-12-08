@@ -175,7 +175,7 @@
     if (document.getElementById('err-bar')) return;
     const bar = document.createElement('button');
     bar.id = 'err-bar'; bar.type = 'button';
-    bar.textContent = 'משהו השתבש – לחצי כאן לרענון';
+    bar.textContent = 'משהו השתבש - לחצי כאן לרענון';
     bar.onclick = () => location.reload();
     document.body.appendChild(bar);
   }
@@ -249,15 +249,15 @@
     p.then(syncEnd, syncEnd);
     return p;
   }
-  const WRITE_LABELS = { lateClear: 'נקה – ביטול מאוחר', gapClear: 'נקה – 3 שבועות בלי פגישה', debtClear: 'נקה – חייבים', anomClear: 'נקה – חריג', invClear: 'נקה – התאמת חשבוניות', coachDelete: 'מחיקת מאמן',
-    lateCharge: 'סימון לחיוב / ביטול סימון', coachRenew: 'חידוש חבילה', finDecide: 'עסקי / פרטי', finAddIncome: 'הכנסה ידנית', finAddExpense: 'הוצאה ידנית',
+  const WRITE_LABELS = { lateClear: 'נקה - ביטול מאוחר', gapClear: 'נקה - 3 שבועות בלי פגישה', debtClear: 'נקה - חייבים', anomClear: 'נקה - חריג', invClear: 'נקה - התאמת חשבוניות', coachDelete: 'מחיקת מאמן',
+    lateCharge: 'סימון לחיוב / ביטול סימון', coachEdit: 'עריכת מאמן', coachRenew: 'חידוש חבילה', finDecide: 'עסקי / פרטי', finAddIncome: 'הכנסה ידנית', finAddExpense: 'הוצאה ידנית',
     finRemoveManual: 'מחיקת תנועה ידנית', online: 'מתאמני אונליין', assignZoom: 'שיוך זום', dismissZoom: 'התעלמות מזום' };
   /** פעולה שכותבת לשרת (לא שמירת ליד): נכנסת לתור – נשלחת גם אם האפליקציה נסגרת, ומבוצעת בשרת פעם אחת (opId) */
   function sendWrite(action, params) {
     const opId = newOpId();
     const p = Object.assign({}, params, { opId });
     const who = params.coach || params.name || params.desc || '';
-    obAdd({ opId, action, desc: (WRITE_LABELS[action] || action) + (params.undo ? ' (↶)' : '') + (who ? ' – ' + who : ''), at: Date.now(), params: p });
+    obAdd({ opId, action, desc: (WRITE_LABELS[action] || action) + (params.undo ? ' (↶)' : '') + (who ? ' - ' + who : ''), at: Date.now(), params: p });
     return writeNetRetry(action, p).then((d) => {
       obRemove(opId);
       // הפעולה כבר בוצעה בעבר (רישום קבוע בשרת) – אין תוצאה מלאה להחיל; המסך נשאר כפי שהוא ומתרענן מהשרת
@@ -298,7 +298,7 @@
     }
   }
   /** אחרי 3 תשובות "עסוק": השינוי נשאר בתור ועל המסך, ונשלח שוב לבד (בחזרה לאפליקציה / בפתיחה הבאה) – לא שגיאה */
-  function busyQueued() { toast('⏳ השרת עסוק – השינוי שמור בתור ויישלח שוב לבד'); }
+  function busyQueued() { toast('⏳ השרת עסוק - השינוי שמור בתור ויישלח שוב לבד'); }
   /** השרת עסוק (נעילה) – ניסיון חוזר אוטומטי (אותו opId – מבוצע פעם אחת בלבד) */
   /** "עדיין רץ" (אותה פעולה כבר רצה בשרת) – לא הצלחה: מטופל כמו "עסוק" (נשאר בתור עד "בוצע" / "כבר בוצע") */
   function notRunning(d) { if (d && d.duplicate && d.running) throw Object.assign(new Error('הפעולה עדיין רצה בשרת'), { code: 'BUSY' }); return d; }
@@ -554,7 +554,7 @@
         <button class="icon-btn" data-act="refresh" aria-label="רענון" title="רענון">🔄</button>
         <button class="icon-btn" data-act="logout" aria-label="יציאה" title="יציאה (${esc(state.email)})" style="font-size:14px">יציאה</button>
       </header>
-      ${state.viewAs ? `<div class="viewas-bar"><span>👁 תצוגה כמו שי – כך היא רואה את האפליקציה. שמירות נכתבות באמת לגיליון.</span><button class="btn small secondary" data-act="viewas-off">חזרה לתצוגה שלי</button></div>` : ''}
+      ${state.viewAs ? `<div class="viewas-bar"><span>👁 תצוגה כמו שי - כך היא רואה את האפליקציה. שמירות נכתבות באמת לגיליון.</span><button class="btn small secondary" data-act="viewas-off">חזרה לתצוגה שלי</button></div>` : ''}
       <main>${content}</main>
       <nav class="bottomnav">${nav.map(link).join('')}</nav>`;
     $app.querySelector('[data-act="refresh"]').onclick = hardRefresh;
@@ -1089,7 +1089,7 @@
   const offlineNow = () => navigator.onLine === false;
   let offToastAt = 0;
   /** בלי חיבור: השינוי כבר על המסך ונשמר במכשיר – הודעה שקטה (פעם ב-20 שניות לכל היותר), בלי חלון */
-  function savedOffline() { if (Date.now() - offToastAt > 20000) { offToastAt = Date.now(); toast('📱 נשמר במכשיר – יסונכרן לבד כשיהיה חיבור'); } }
+  function savedOffline() { if (Date.now() - offToastAt > 20000) { offToastAt = Date.now(); toast('📱 נשמר במכשיר - יסונכרן לבד כשיהיה חיבור'); } }
   function kickSync() { setTimeout(() => { if (!offlineNow()) replayOutbox(); }, 400); }
   function obFresh() { return obAll().filter((x) => !obIsStale(x)); }
   let staleShownAt = 0;
@@ -1098,7 +1098,7 @@
     if (!stale.length || Date.now() - staleShownAt < 10 * 60000) return;
     staleShownAt = Date.now();
     const sh = openSheet(`<div class="row"><b class="grow">⏳ שינויים ישנים שלא נשלחו</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-      <div class="small">השינויים האלה חיכו במכשיר זמן רב (יותר מ-25 יום, בתזכורות יותר מ-30 יום) ולא נשלחו לשרת. אחרי זמן כזה השרת כבר לא יכול לדעת אם הם בוצעו – לכן הם לא נשלחים לבד. החלט לכל אחד:</div>
+      <div class="small">השינויים האלה חיכו במכשיר זמן רב (יותר מ-25 יום, בתזכורות יותר מ-30 יום) ולא נשלחו לשרת. אחרי זמן כזה השרת כבר לא יכול לדעת אם הם בוצעו - לכן הם לא נשלחים לבד. החלט לכל אחד:</div>
       <div class="ob-stale">${stale.map((x) => `<div class="row" data-ob="${esc(x.opId)}" style="align-items:center;gap:8px;margin:8px 0">
         <div class="grow small"><b>${esc(x.desc || x.action)}</b><div class="muted">${esc(new Date(obTime(x)).toLocaleDateString('he-IL'))}</div></div>
         <button class="btn small" data-ob-send>שלח</button><button class="btn small secondary" data-ob-del>מחק</button></div>`).join('')}</div>`);
@@ -1120,16 +1120,16 @@
           const d = await api('batch', { ops: [{ action: it.action, params: it.params }] });
           const r = (d.results || [])[0] || {};
           obRemove(it.opId); row.remove();
-          if (!r.ok || (r.data && r.data.done === false)) toast('לא נשמר – ' + (r.ok ? (r.data && r.data.message) : r.error), true);
+          if (!r.ok || (r.data && r.data.done === false)) toast('לא נשמר - ' + (r.ok ? (r.data && r.data.message) : r.error), true);
           else { toast('✓ נשלח'); leadsFetchedAt = 0; softRefresh(); refetchUndoCounts(); }
-        } catch (e) { row.querySelectorAll('button').forEach((b) => { b.disabled = false; }); toast('לא נשלח – ' + e.message, true); }
+        } catch (e) { row.querySelectorAll('button').forEach((b) => { b.disabled = false; }); toast('לא נשלח - ' + e.message, true); }
       }
       if (!sh.el.querySelector('[data-ob]')) sh.close();
     });
   }
   const OP_LABELS = { status: 'סטטוס', summary: 'עיקרי שיחה', shaiNotes: 'הערות של שי', notes: 'פירוט תוצאת זום', zoomDate: 'תאריך זום', zoomResult: 'תוצאת זום', callResult: 'תוצאת שיחה' };
   function opDesc(action, params, lead) {
-    const who = lead && lead.name ? ' – ' + lead.name : '';
+    const who = lead && lead.name ? ' - ' + lead.name : '';
     if (action === 'updateLead') return Object.keys(params.fields || {}).map((k) => OP_LABELS[k] || k).join(', ') + who;
     if (action === 'markAttempt') return (params.kind === 'wa' ? 'WA ' : 'ניסיון שיחה ') + (params.attempt || '') + (params.clear ? ' (ביטול)' : '') + who;
     if (action === 'undo') return '↶ ביטול פעולה' + who;
@@ -1169,8 +1169,8 @@
       });
       if (failed.length) {
         openSheet(`<div class="row"><b class="grow">⚠️ שינויים שלא נשמרו</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-          <div class="small">האפליקציה נסגרה לפני שהשינויים האלה אושרו. שלחתי אותם שוב – והגיליון לא קיבל אותם:</div>
-          <ul class="small">${failed.map((f) => `<li><b>${esc(f.desc)}</b> – ${esc(f.why || 'נדחה')}</li>`).join('')}</ul>
+          <div class="small">האפליקציה נסגרה לפני שהשינויים האלה אושרו. שלחתי אותם שוב - והגיליון לא קיבל אותם:</div>
+          <ul class="small">${failed.map((f) => `<li><b>${esc(f.desc)}</b> - ${esc(f.why || 'נדחה')}</li>`).join('')}</ul>
           <div class="muted small">בדקו את הלידים האלה ושמרו שוב אם צריך.</div>
           <button class="btn" data-x>הבנתי</button>`);
       } else if (busy) busyQueued();
@@ -1244,7 +1244,7 @@
       dropUndoLocal(undoEntry);
       if (seq === seqByLead[realId(id)]) { const b = findLead(id) ? withId(before, findLead(id)) : before; setLead(b); hooks.onChange && hooks.onChange(b, 'revert'); }
       hooks.onFail && hooks.onFail(e);
-      toast('השמירה נכשלה – נסה שוב · ' + e.message, true);
+      toast('השמירה נכשלה - נסה שוב · ' + e.message, true);
     }).finally(() => {
       pendingByLead[id]--;
       if (!pendingByLead[id]) { delete pendingByLead[id]; }
@@ -1387,7 +1387,7 @@
     updateUndoBtn();
     const opId = newOpId();
     const remEntry = entry && entry.kind === 'rem' ? { id: entry.id, scope: entry.scope || 'fin' } : null;
-    obAdd(Object.assign({ opId, action: isUndo ? 'undo' : 'redo', desc: opDesc(isUndo ? 'undo' : 'redo', {}, current) + (remEntry ? ' – תזכורת' : ''), at: Date.now(), params: { opId } }, remEntry ? { rem: remEntry } : {}));
+    obAdd(Object.assign({ opId, action: isUndo ? 'undo' : 'redo', desc: opDesc(isUndo ? 'undo' : 'redo', {}, current) + (remEntry ? ' - תזכורת' : ''), at: Date.now(), params: { opId } }, remEntry ? { rem: remEntry } : {}));
     if (!entry) toast(isUndo ? 'מבטל…' : 'מבצע שוב…');
     const revert = () => {
       if (coachBack) { stage2Local(coachBack.back); if (entry && entry.kind === 'rem') remConfirm(entry.scope || 'fin', entry.id); redrawStage2(); redrawHome(); }
@@ -1420,7 +1420,7 @@
           markDerivedStale();
         } else {
           revert();
-          toast((isUndo ? 'הביטול' : 'הביצוע מחדש') + ' נכשל – ' + d.message, true);
+          toast((isUndo ? 'הביטול' : 'הביצוע מחדש') + ' נכשל - ' + d.message, true);
           softRefresh();
         }
       } catch (e) {
@@ -1428,7 +1428,7 @@
         if (!e.code && remEntry) { savedOffline(); return; }   // תזכורת בלי חיבור: נשאר בתור ועל המסך, יסונכרן לבד
         obRemove(opId);
         revert();
-        if (e.code !== 'AUTH') toast('השמירה נכשלה – נסה שוב · ' + e.message, true);
+        if (e.code !== 'AUTH') toast('השמירה נכשלה - נסה שוב · ' + e.message, true);
         refetchUndoCounts();
       } finally {
         if (pid) { pendingByLead[pid]--; if (!pendingByLead[pid]) delete pendingByLead[pid]; }
@@ -1660,7 +1660,7 @@
   function deleteLead(lead) {
     const ze = lead.zoomEvent && lead.zoomEvent.start > Date.now() ? lead.zoomEvent : null;
     let msg = `למחוק את ${lead.name}?\nזה ימחק את השורה מהגיליון (עותק נשמר בלשונית "לידים שנמחקו", ו-↶ מחזיר).`;
-    if (ze) msg = `⚠️ ל${lead.name} יש זום ביומן ב-${fmtTs(ze.start)} – הפגישה לא תבוטל אוטומטית.\n\n` + msg;
+    if (ze) msg = `⚠️ ל${lead.name} יש זום ביומן ב-${fmtTs(ze.start)} - הפגישה לא תבוטל אוטומטית.\n\n` + msg;
     if (!confirm(msg)) return;
     const idx = state.leads.findIndex((l) => l.id === lead.id);
     state.leads = state.leads.filter((l) => l.id !== lead.id); persistLeads();
@@ -1703,14 +1703,14 @@
   }
   function zoomConfirmButton(lead) {
     const ok = !!waNumber(lead.phone);
-    return `<button class="btn green" data-act="wa-confirm" ${ok ? '' : 'disabled title="לליד אין מספר טלפון"'}>💬 שליחת אישור בווטסאפ</button>${ok ? '' : '<div class="muted small">לליד אין מספר טלפון בגיליון – אי אפשר לשלוח בווטסאפ</div>'}`;
+    return `<button class="btn green" data-act="wa-confirm" ${ok ? '' : 'disabled title="לליד אין מספר טלפון"'}>💬 שליחת אישור בווטסאפ</button>${ok ? '' : '<div class="muted small">לליד אין מספר טלפון בגיליון - אי אפשר לשלוח בווטסאפ</div>'}`;
   }
   function openZoomConfirm(lead) {
     const ze = lead.zoomEvent;
     const n = waNumber(lead.phone);
     if (!ze || !n) return;
     const sh = openSheet(`
-      <div class="row"><b class="grow">אישור זום בווטסאפ – ${esc(lead.name)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="row"><b class="grow">אישור זום בווטסאפ - ${esc(lead.name)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="field"><label for="wc-name">שם הליד בהודעה</label><input id="wc-name" value="${esc(firstName(lead.name))}"></div>
       <div class="wa-preview" id="wc-prev"></div>
       <a class="btn green" id="wc-send" target="_blank" rel="noopener">💬 פתיחה בווטסאפ</a>`);
@@ -1751,10 +1751,10 @@
     wrap.className = 'booking-overlay';
     wrap.innerHTML = `
       <div class="booking-top">
-        <div class="row"><b class="grow">${opts.reschedule ? 'שינוי מועד' : 'קביעת זום'} – ${esc(lead.name)}</b><button class="btn small" data-close>סגור ✕</button></div>
-        ${opts.reschedule ? '<div class="small booking-hint">🔁 בחרי מועד חדש. <b>הפגישה הישנה תימחק רק אחרי שהחדשה תיקבע</b> – אם לא תקבעי, שום דבר לא משתנה.</div>' : ''}
+        <div class="row"><b class="grow">${opts.reschedule ? 'שינוי מועד' : 'קביעת זום'} - ${esc(lead.name)}</b><button class="btn small" data-close>סגור ✕</button></div>
+        ${opts.reschedule ? '<div class="small booking-hint">🔁 בחרי מועד חדש. <b>הפגישה הישנה תימחק רק אחרי שהחדשה תיקבע</b> - אם לא תקבעי, שום דבר לא משתנה.</div>' : ''}
         <div class="small booking-hint">מלאי בדף את <b>פרטי הליד</b> (לא את שלך):</div>
-        ${!String(lead.email || '').trim() || String(lead.email).trim() === '-' ? '<div class="notice small no-email">📧 לליד אין מייל – שאלי אותו ומלאי אותו בדף</div>' : ''}
+        ${!String(lead.email || '').trim() || String(lead.email).trim() === '-' ? '<div class="notice small no-email">📧 לליד אין מייל - שאלי אותו ומלאי אותו בדף</div>' : ''}
         <div class="booking-copy">${items.map(([k, v], i) => `<button class="chip" data-copy="${i}" title="העתקה">${k}: <span class="ltr-text">${esc(v)}</span> ⧉</button>`).join('')}</div>
       </div>
       <div class="notice small booking-slow" hidden>הדף של גוגל לא נטען? <a href="${esc(state.bookingUrl)}" target="_blank" rel="noopener" data-ext>פתחי אותו בדפדפן</a> או סגרי ונסי שוב.</div>
@@ -1794,7 +1794,7 @@
           setLead(l); showLead(l); markDerivedStale();
           if (l.zoomEvent && l.zoomEvent.start > Date.now()) {
             const sh = openSheet(`
-              <div class="row"><b class="grow">✅ זום נקבע – ${esc(l.name)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+              <div class="row"><b class="grow">✅ זום נקבע - ${esc(l.name)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
               <div>${esc(fmtTs(l.zoomEvent.start))}</div>
               ${zoomConfirmButton(l)}`);
             const b = sh.el.querySelector('[data-act="wa-confirm"]');
@@ -1806,7 +1806,7 @@
           return;
         }
         if (++i < tries.length) bookingWatch = { t: setTimeout(tick, tries[i] - tries[i - 1]) };
-        else { bookingWatch = null; toast('הזום עוד לא הופיע. אם קבעת – הוא יתעדכן בעוד רגע (או ב"זומים לשיוך").'); }
+        else { bookingWatch = null; toast('הזום עוד לא הופיע. אם קבעת - הוא יתעדכן בעוד רגע (או ב"זומים לשיוך").'); }
       }).catch(() => { bookingWatch = null; });
     };
     bookingWatch = { t: setTimeout(tick, tries[0]) };
@@ -1854,7 +1854,7 @@
     wrap.innerHTML = `
       <div class="sheet" role="dialog" aria-modal="true" aria-label="ניסיון שיחה ${n}">
         <div class="row"><b class="grow">ניסיון שיחה ${n} · ${esc(lead.name)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-        ${cur ? `<div class="notice small">כבר רשום: "${esc(cur)}" – שמירה תחליף אותו.</div>` : ''}
+        ${cur ? `<div class="notice small">כבר רשום: "${esc(cur)}" - שמירה תחליף אותו.</div>` : ''}
         <div class="field"><label for="dlg-when">תאריך ושעה</label><input id="dlg-when" type="datetime-local" value="${now}"></div>
         ${n === 1 ? `<div class="field"><label for="dlg-res">תוצאת שיחה</label><input id="dlg-res" value="${esc(lead.callResult)}" placeholder="למשל: לא זמינה / נקבעה פגישה"></div>` : ''}
         <div class="row">
@@ -1895,7 +1895,7 @@
       .sort((a, b) => (a.lastActivity || 0) - (b.lastActivity || 0));
     const listHtml = () => {
       const list = all.filter((l) => matchSearch(l, untreatedQ));
-      return leadCardsHtml(list, { idle: true, empty: untreatedQ ? 'לא נמצא ליד כזה ברשימה' : 'אין לידים שמחכים – כל הכבוד! 🎉' });
+      return leadCardsHtml(list, { idle: true, empty: untreatedQ ? 'לא נמצא ליד כזה ברשימה' : 'אין לידים שמחכים - כל הכבוד! 🎉' });
     };
     shell(isAdmin() ? 'לידים שלא טופלו' : 'לא טופלו', `
       <input class="search list-search" type="search" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(untreatedQ)}" id="uq" autocomplete="off">
@@ -2001,7 +2001,7 @@
               <div class="field grow"><label for="f-zoomResult">תוצאת זום</label><select id="f-zoomResult">${opt(m.zoomResults, lead.zoomResult)}</select></div>
             </div>
             <div class="field"><label for="f-notes">פירוט תוצאת זום / סכום</label><input id="f-notes" value="${esc(lead.notes)}" placeholder="למשל: כלכלי / 9500"></div>
-            ${lead.zoomDateRaw && !lead.zoomDate ? `<div class="notice small">בגיליון כתוב בתאריך הזום: "${esc(lead.zoomDateRaw)}" – לא הצלחתי לפענח.</div>` : ''}
+            ${lead.zoomDateRaw && !lead.zoomDate ? `<div class="notice small">בגיליון כתוב בתאריך הזום: "${esc(lead.zoomDateRaw)}" - לא הצלחתי לפענח.</div>` : ''}
           </div>
           <div class="savebar">
             <button class="btn" data-act="save" disabled>שמירה</button>
@@ -2104,7 +2104,7 @@
       document.getElementById('c-result-wrap').hidden = n !== 1;
       const warn = document.getElementById('c-warn');
       warn.hidden = !slots[n];
-      warn.textContent = slots[n] ? `בניסיון ${n} כבר כתוב "${slots[n]}" – שמירה תחליף אותו.` : '';
+      warn.textContent = slots[n] ? `בניסיון ${n} כבר כתוב "${slots[n]}" - שמירה תחליף אותו.` : '';
     };
     panel.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => pickAttempt(Number(b.dataset.n)); });
     $app.querySelector('[data-act="call"]').onclick = () => {
@@ -2190,7 +2190,7 @@
       <div class="muted small">${active.length} לידים ב-Ghosting${ghostQ ? ' שמתאימים לחיפוש' : ' · החדשים למעלה'}</div>
       ${active.length ? table(active, false) : `<div class="empty">${ghostQ ? 'לא נמצא ליד כזה' : 'אין כרגע לידים ב-Ghosting'}</div>`}
       ${left.length ? `<h3 class="ghost-sec">יצאו מ-Ghosting (${left.length})</h3>
-      <div class="muted small">נשארים בלשונית לתיעוד – לא נמחקים</div>${table(left, true)}` : ''}`;
+      <div class="muted small">נשארים בלשונית לתיעוד - לא נמחקים</div>${table(left, true)}` : ''}`;
   }
 
   // ---------- מסך: החודש שלי ----------
@@ -2295,7 +2295,7 @@
         <div class="card tile"><div class="num">${d.currentTier || '—'}</div><div class="lbl">מדרגה נוכחית</div></div>
       </div>
       ${d.locked ? `<div class="notice" style="margin-top:10px">🔒 חודש נעול (כבר שולם). הסכומים כאן לפי מה שרשום בגיליון (עמודה S), ושינויים בתאריך/תוצאת זום לא משנים אותם.</div>
-        ${d.lockedDiffs.length ? `<div class="notice">⚠️ שונו אחרי הנעילה – לפי הכלל היה יוצא אחרת (S לא שונה):<br>${d.lockedDiffs.map((x) => `${esc(x.name)} · ${esc(fmtIso(x.date))}: בגיליון "${esc(x.sheet || 'ריק')}", לפי הכלל "${esc(x.rule || 'ריק')}"`).join('<br>')}</div>` : ''}` : `
+        ${d.lockedDiffs.length ? `<div class="notice">⚠️ שונו אחרי הנעילה - לפי הכלל היה יוצא אחרת (S לא שונה):<br>${d.lockedDiffs.map((x) => `${esc(x.name)} · ${esc(fmtIso(x.date))}: בגיליון "${esc(x.sheet || 'ריק')}", לפי הכלל "${esc(x.rule || 'ריק')}"`).join('<br>')}</div>` : ''}` : `
       <div class="card" style="margin-top:10px">
         ${d.toNextTier
           ? `<b>עוד ${d.toNextTier} ${d.toNextTier === 1 ? 'פגישה' : 'פגישות'}</b> למדרגה הבאה (${ils(d.nextTierAmount)} לפגישה)`
@@ -2317,9 +2317,9 @@
         </a>`).join('')}</div>` : '<div class="empty">עוד אין זומים בחודש הזה</div>'}
       ${(d.adjustments || []).length ? `<div class="section-title">השלמות</div>
         <div class="mlist">${d.adjustments.map((a) => `<div class="card mrow"><div class="grow"><b>${esc(a.note || 'השלמה')}</b><div class="muted small">לא נספרת כפגישה ולא משנה מדרגות</div></div><div class="amt">${a.amount > 0 ? '+' : ''}${ils(a.amount)}</div></div>`).join('')}</div>` : ''}
-      ${d.pending.length ? `<div class="section-title">ממתינות לתוצאת זום – עוד לא נספרות (${d.pending.length})</div>
+      ${d.pending.length ? `<div class="section-title">ממתינות לתוצאת זום - עוד לא נספרות (${d.pending.length})</div>
         <div class="mlist">${d.pending.map((x) => `<a class="card mrow" href="#/lead/${esc(x.id)}" style="text-decoration:none;color:inherit"><div class="grow"><b>${esc(x.name)}</b></div><span class="pill warn">${esc(fmtIso(x.date))}</span></a>`).join('')}</div>` : ''}
-      ${d.noShow.length ? `<div class="section-title">לא הגיעו – בלי בונוס (${d.noShow.length})</div>
+      ${d.noShow.length ? `<div class="section-title">לא הגיעו - בלי בונוס (${d.noShow.length})</div>
         <div class="card small">${d.noShow.map((x) => `${esc(x.name)} · ${esc(fmtIso(x.date))}`).join('<br>')}</div>` : ''}`);
 
     $app.querySelectorAll('[data-m]').forEach((b) => {
@@ -2404,7 +2404,7 @@
       ${issues.map((x) => `<div class="health-warn">⚠️ ${esc(x)}</div>`).join('')}
       ${remSectionHtml(d, 'home')}
 
-      <div class="section-title">ממתינים – לחזור אליהם אחרי פגישה (${(L.waiting || []).length})</div>
+      <div class="section-title">ממתינים - לחזור אליהם אחרי פגישה (${(L.waiting || []).length})</div>
       ${(L.waiting || []).length ? `<div class="mlist">${L.waiting.map((w) => `
         <div class="card mrow waiting-row">
           <div class="grow">
@@ -2512,7 +2512,7 @@
     const online = d.online || [];
     const total = online.reduce((a, o) => a + (Number(o.amount) || 0), 0);
     shell('מאמנים ופגישות', `
-      <input class="search list-search" type="search" placeholder="חיפוש מאמן או מתאמן אונליין – שם, מייל או טלפון" value="${esc(coachQ)}" id="cq" autocomplete="off">
+      <input class="search list-search" type="search" placeholder="חיפוש מאמן או מתאמן אונליין - שם, מייל או טלפון" value="${esc(coachQ)}" id="cq" autocomplete="off">
       <div id="coach-hits" ${coachQ ? '' : 'hidden'}>${coachQ ? coachHitsHtml(d) : ''}</div>
       <div id="coach-main" ${coachQ ? 'hidden' : ''}>
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
@@ -2526,9 +2526,9 @@
       <details class="mrun-report last-report" ${lastReportOpen ? 'open' : ''}>
         <summary>דוח פגישות אחרון ▾</summary>
         ${d.lastReport ? `<div class="mrun-text"><b>${esc(d.lastReport.title)}</b> · <span class="muted small">${esc(fmtTs(d.lastReport.at))}</span>\n\n${esc(d.lastReport.report)}</div>`
-          : '<div class="mrun-text muted">עוד אין דוח – יופיע אחרי ההורדה הבאה</div>'}
+          : '<div class="mrun-text muted">עוד אין דוח - יופיע אחרי ההורדה הבאה</div>'}
       </details>
-      <div class="section-title">ביטולים מאוחרים${open.length ? ` – ${open.length} מחכים להחלטה` : ''}${marked.length ? ` · ${marked.length} יחויבו בהורדה הבאה` : ''}</div>
+      <div class="section-title">ביטולים מאוחרים${open.length ? ` - ${open.length} מחכים להחלטה` : ''}${marked.length ? ` · ${marked.length} יחויבו בהורדה הבאה` : ''}</div>
       ${Object.keys(lateUndo).filter((id) => undoLive('late', id)).map((id) => `<div class="card mrow decided"><div class="grow small">נוקה: <b>${esc(lateUndo[id].coach)}</b> · ${esc(lateUndo[id].date)}</div><button class="btn small ghost" data-unclear="${esc(id)}">↶ ביטול</button></div>`).join('')}
       ${late.length ? `<div class="mlist">${late.map((m) => `
         <div class="card mrow ${m.mark ? '' : 'late-open'}" data-late="${esc(m.id)}">
@@ -2541,7 +2541,7 @@
         </div>`).join('')}</div>` : (Object.keys(lateUndo).some((id) => undoLive('late', id)) ? '' : '<div class="card muted">אין ביטולים מאוחרים</div>')}
       ${gapSectionHtml(d)}
       <div class="row" style="margin:16px 0 6px;align-items:center;flex-wrap:wrap;gap:6px">
-        <div class="grow"><div class="section-title" style="margin:0">מאמנים בליווי</div>${d.count ? (d.count.error ? `<div class="small coach-count" style="color:var(--warn)">⚠️ ${esc(d.count.error)}</div>` : `<div class="muted small coach-count">מאמנים ובוגרי ליווי – <b>${d.count.total}</b></div>`) : ''}</div>
+        <div class="grow"><div class="section-title" style="margin:0">מאמנים בליווי</div>${d.count ? (d.count.error ? `<div class="small coach-count" style="color:var(--warn)">⚠️ ${esc(d.count.error)}</div>` : `<div class="muted small coach-count">מאמנים ובוגרי ליווי - <b>${d.count.total}</b></div>`) : ''}</div>
         <div class="chips" style="margin:0">${COACH_FILTERS.map((x) => `<button class="chip ${coachFilter === x.k ? 'on' : ''}" data-cf="${x.k}">${x.t}<span class="n">${(d.coaches || []).filter(x.f).length}</span></button>`).join('')}</div>
       </div>
       <div class="mlist">${list.length ? list.map((c) => `
@@ -2560,7 +2560,7 @@
           <input id="on-amount" type="number" inputmode="numeric" placeholder="₪ לחודש" style="width:96px">
           <button class="btn small" data-act="online-add">הוספה</button>
         </div>
-        <div class="muted small">רק להצגה – לא נכנס ל"תנועות" ולא משפיע על הדוחות.</div>
+        <div class="muted small">רק להצגה - לא נכנס ל"תנועות" ולא משפיע על הדוחות.</div>
       </div>
       </div>`);
     const cq = document.getElementById('cq');
@@ -2617,7 +2617,7 @@
         });
         redrawStage2();
         sendWrite('lateCharge', { id: m.id, want }).then(() => {
-          toast(want ? `סומן ✓ – תרד ל${m.coach} פגישה בהורדה הבאה` : 'הסימון בוטל ✓');
+          toast(want ? `סומן ✓ - תרד ל${m.coach} פגישה בהורדה הבאה` : 'הסימון בוטל ✓');
           markDerivedStale();
         }).catch((e) => { store.set('coaches', JSON.parse(snap)); redrawStage2(); toast('לא בוצע, המסך הוחזר: ' + e.message, true); });
       });
@@ -2690,7 +2690,7 @@
     shell(c.name, `
       <div class="card">
         <div class="row" style="align-items:center">
-          <div class="grow"><h2 style="margin:0">${esc(c.name)}</h2><div class="muted small ltr-text">${esc(c.email)}</div></div>
+          <div class="grow"><h2 style="margin:0">${esc(c.name)} <button class="icon-btn" data-act="coach-edit" aria-label="עריכה" title="עריכת שם / מייל">✏️</button></h2><div class="muted small ltr-text">${esc(c.email)}</div></div>
           <div class="left-big ${leftCls(c)}"><div class="num">${c.left == null ? '—' : c.left}</div><div class="lbl">${c.left != null && c.left <= 0 ? 'החבילה הסתיימה' : 'נשארו מתוך ' + (c.pkg == null ? '—' : c.pkg)}</div></div>
         </div>
         <div class="quick" style="margin-top:10px">
@@ -2715,6 +2715,7 @@
           ${m.charged === 'כן' && String(m.status).indexOf('ביטול מאוחר') === 0 && m.id ? `<button class="btn small ghost" data-uncharge="${esc(m.id)}">לבטל חיוב</button>` : ''}
         </div>`).join('')}</div>` : '<div class="card muted">אין פגישות ב"יומן פגישות"</div>'}`, { back: true });
     $app.querySelectorAll('[data-uncharge]').forEach((b) => { b.onclick = () => unchargeLate(c, history.find((m) => m.id === b.dataset.uncharge)); });
+    $app.querySelector('[data-act="coach-edit"]').onclick = () => openCoachEdit(d, c);
     $app.querySelector('[data-act="renew"]').onclick = () => renewCoach(c);
     $app.querySelector('[data-act="minus-one"]').onclick = () => minusOne(c);
   }
@@ -2723,7 +2724,7 @@
   function unchargeLate(c, m) {
     if (!m) return;
     const before = c.left != null ? c.left : null;
-    confirmSheet('לבטל חיוב – ' + c.name,
+    confirmSheet('לבטל חיוב - ' + c.name,
       `<div>ביטול מאוחר · <b>${esc(m.date)} ${esc(m.time)}</b></div>
        <div class="small">הפגישה תחזור לחבילה${before != null ? `: נשארו <b>${before}</b> ← <b>${before + 1}</b>` : ''}.</div>
        <div class="muted small">ב"יומן פגישות": "ירדה פגישה?" = לא, וה-V ב"לחייב" יוסר. הביטול יחזור לרשימת "ביטולים מאוחרים" כמחכה להחלטה.</div>`,
@@ -2736,9 +2737,80 @@
         redrawStage2();
         sendWrite('lateCharge', { id: m.id, want: false }).then((r) => {
           patchStore('coaches', (dd) => { const cc = dd.coaches.find((x) => x.name === c.name); if (cc && r && r.left != null) cc.left = r.left; });
-          redrawStage2(); toast(`החיוב בוטל ✓ – נשארו ל${c.name} ${r && r.left != null ? r.left : ''}`); markDerivedStale(); refreshStage2('coaches');
+          redrawStage2(); toast(`החיוב בוטל ✓ - נשארו ל${c.name} ${r && r.left != null ? r.left : ''}`); markDerivedStale(); refreshStage2('coaches');
         }).catch((e) => { store.set('coaches', JSON.parse(snap)); redrawStage2(); toast('לא בוצע, המסך הוחזר: ' + e.message, true); });
       });
+  }
+
+  /** עריכת מאמן (08/12/2026): שם + מיילים בתפעול. שינוי שם מעדכן גם את כל השורות שלו ב"יומן פגישות". חבילה/נשארו – דרך חידוש ו-−1. */
+  function openCoachEdit(d, c) {
+    const sh = openSheet(`
+      <div class="row"><b class="grow">עריכת מאמן</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="field"><label for="ce-name">שם</label><input id="ce-name" autocomplete="off" value="${esc(c.name)}"></div>
+      <div class="field"><label for="ce-email">מייל (כמה - מופרדים בפסיק)</label><input id="ce-email" class="ltr-input" autocomplete="off" inputmode="email" value="${esc(c.email)}"></div>
+      <div class="muted small">לפי המייל מזוהות הפגישות ביומן. חבילה ונשארו - דרך "חידוש" ו"−1".</div>
+      <div class="notice small" id="ce-warn" hidden></div>
+      <button class="btn" data-save>המשך</button>`);
+    const $ = (q) => sh.el.querySelector(q);
+    setTimeout(() => $('#ce-name').focus(), 50);
+    $('[data-save]').onclick = () => {
+      const name = $('#ce-name').value.replace(/\s+/g, ' ').trim();
+      const emails = [...new Set($('#ce-email').value.toLowerCase().split(/[,;\s]+/).filter(Boolean))];
+      const oldEmails = String(c.email || '').toLowerCase().split(/[,;\s]+/).filter((e) => e.includes('@'));
+      const warn = $('#ce-warn'); const bad = (m) => { warn.hidden = false; warn.textContent = m; };
+      if (name.length < 2) return bad('חסר שם');
+      const badMail = emails.find((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+      if (badMail) return bad('מייל לא תקין: ' + badMail);
+      if (oldEmails.length && !emails.length) return bad('חייב להישאר לפחות מייל אחד');
+      const other = (d.coaches || []).find((x) => x.name !== c.name && x.name.trim() === name);
+      if (other) return bad('כבר יש מאמן בשם הזה');
+      const taken = emails.map((e) => [e, coachByEmail(e)]).find(([, x]) => x && x.name !== c.name);
+      if (taken) return bad(`המייל ${taken[0]} כבר שייך ל${taken[1].name}`);
+      const nameChanged = name !== c.name;
+      const mailChanged = emails.length !== oldEmails.length || emails.some((e) => !oldEmails.includes(e));
+      if (!nameChanged && !mailChanged) { sh.close(); return toast('לא שונה כלום'); }
+      sh.close();
+      // שינוי שם: קודם בדיקה (קריאה בלבד) – שורות ביומן, שמות דומים, לשוניות נוספות, הקובץ המשותף. רק אחרי זה חלון האישור.
+      const pre = nameChanged ? (toast('בודק…'), api('coachEditPreview', { name: c.name })) : Promise.resolve(null);
+      pre.then((p) => confirmEdit(p)).catch((e) => toast('הבדיקה לפני השינוי נכשלה - לא שונה כלום: ' + e.message, true));
+      const confirmEdit = (p) => {
+      const fileOk = p && p.file && p.file.state === 'found';
+      const sim = (p && p.similar) || [], tabs = (p && p.tabs) || [];
+      const tabLine = (t) => t.tab === 'מעקב ביטולים (מערכת)'
+        ? `"${esc(t.tab)}" (${t.count}) - לא מתעדכן: זה השם כפי שהוא ביומן גוגל, והזיהוי שם לפי מייל`
+        : `"${esc(t.tab)}" (${t.count}) - לא מתעדכן אוטומטית, כדאי לבדוק`;
+      const cs = confirmSheet('עריכת מאמן - ' + c.name, `
+        ${nameChanged ? `<div>שם: <b>${esc(c.name)}</b> ← <b>${esc(name)}</b></div>
+          <div class="small">יתעדכן ב"תפעול" ובכל השורות שלו ב"יומן פגישות" (${p.logRows} שורות עם השם המדויק).</div>
+          ${sim.length ? `<div class="notice small" style="margin-top:6px">⚠️ ב"יומן פגישות" יש גם שורות עם שם דומה אבל לא זהה - הן <b>לא</b> יתעדכנו:<br>${sim.map((x) => `"${esc(x.name)}" (${x.count})`).join('<br>')}</div>` : ''}
+          ${tabs.length ? `<div class="small" style="margin-top:6px">השם מופיע גם ב:<br>${tabs.map(tabLine).join('<br>')}</div>` : ''}` : ''}
+        ${mailChanged ? `<div>מייל: <span class="ltr-text">${esc(oldEmails.join(', ') || '—')}</span> ← <b class="ltr-text">${esc(emails.join(', '))}</b></div>` : ''}
+        ${nameChanged ? (fileOk
+          ? `<label class="row small" style="gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="ce-file"> לשנות גם את שם הקובץ המשותף: ${esc(p.file.note)} ← "ליווי מקצועי - ${esc(name)}"</label>
+          <div class="muted small">הקובץ משותף עם המאמן - הוא יראה את השם החדש.</div>`
+          : `<div class="notice small" style="margin-top:8px">⚠️ ${esc((p.file && p.file.note) || 'הקובץ המשותף לא נבדק')} - שם הקובץ לא ישתנה.</div>`) : ''}`, 'לשמור', () => {
+        const renameFile = !!(fileBox && fileBox.checked);
+        toast('שומר…');
+        sendWrite('coachEdit', { name: c.name, email: c.email, newName: name, emails: emails.join(', '), renameFile }).then((r) => {
+          if (r && r.changed) {
+            patchStore('coaches', (dd) => {
+              const cc = dd.coaches.find((x) => x.name === c.name); if (cc) { cc.name = r.newName; if (r.changedEmails) cc.email = (r.emails || []).join(', '); }
+              if (r.changedName) {
+                (dd.meetings || []).forEach((m) => { if (m.coach === c.name) m.coach = r.newName; });
+                (dd.late || []).forEach((m) => { if (m.coach === c.name) m.coach = r.newName; });
+                if (dd.phones && dd.phones[c.name]) { dd.phones[r.newName] = dd.phones[c.name]; delete dd.phones[c.name]; }
+              }
+            });
+            if (r.changedName) history.replaceState(null, '', '#/coach/' + encodeURIComponent(r.newName));
+          }
+          redrawStage2(); markDerivedStale(); refreshStage2('coaches');
+          const fileFail = renameFile && r && r.file && !r.file.renamed;
+          toast('נשמר ✓' + (r && r.changedName ? ` - עודכנו ${r.logRows} שורות ב"יומן פגישות"` : '') + (r && r.file ? ' · ' + r.file.note : ''), fileFail);
+        }).catch((e) => { toast('לא נשמר: ' + e.message, true); refreshStage2('coaches'); });
+      });
+      const fileBox = cs.el.querySelector('#ce-file');
+      };
+    };
   }
 
   const TRACK_DEFAULT = { 'פרימיום': 12, 'בייסיק': 6 };
@@ -2752,7 +2824,7 @@
     const n = Math.round(Number(document.getElementById('rn').value));
     if (!(n > 0 && n <= 100)) return toast('מספר פגישות לא תקין', true);
     const left = c.left || 0;
-    confirmSheet('חידוש חבילה – ' + c.name, `
+    confirmSheet('חידוש חבילה - ' + c.name, `
       <table class="ba"><tr><th></th><th>לפני</th><th>אחרי</th></tr>
         <tr><td>בחבילה (C)</td><td>${c.pkg == null ? '—' : c.pkg}</td><td><b>${n}</b></td></tr>
         <tr><td>נשארו (D)</td><td>${left}</td><td><b>${left + n}</b></td></tr></table>
@@ -2762,7 +2834,7 @@
       redrawStage2();
       sendWrite('coachRenew', { name: c.name, email: c.email, n }).then((r) => {
         patchStore('coaches', (dd) => { const cc = dd.coaches.find((x) => x.name === c.name); if (cc) { cc.pkg = r.after.pkg; cc.left = r.after.left; } });
-        redrawStage2(); toast(`החבילה חודשה ✓ – ${r.after.left} פגישות`); markDerivedStale();
+        redrawStage2(); toast(`החבילה חודשה ✓ - ${r.after.left} פגישות`); markDerivedStale();
       }).catch((e) => { store.set('coaches', JSON.parse(snap)); redrawStage2(); toast('החידוש לא בוצע: ' + e.message, true); });
     });
   }
@@ -2796,14 +2868,14 @@
         if (st && st.state === 'done') {
           return refreshStage2('finance').then(() => {
             finSync.running = false; finSync.doneAt = Date.now(); finSyncRedraw();
-            toast('✓ עודכן' + (st.stale ? ' – נתוני הבנק והכרטיסים מאתמול (Financy עוד לא משך היום)' : '') + (st.note ? ' · ' + st.note : ''));
+            toast('✓ עודכן' + (st.stale ? ' - נתוני הבנק והכרטיסים מאתמול (Financy עוד לא משך היום)' : '') + (st.note ? ' · ' + st.note : ''));
             markDerivedStale();
           });
         }
         return finSyncFail('תשובה לא צפויה מהשרת');
       }).catch((e) => {
         if (e.code && e.code !== 'NET') return finSyncFail(e.message);
-        if (++finSync.fails >= 4) return finSyncFail('אין חיבור לשרת – העדכון אולי עדיין רץ. פתחו שוב את הפיננסים בעוד כמה דקות.');
+        if (++finSync.fails >= 4) return finSyncFail('אין חיבור לשרת - העדכון אולי עדיין רץ. פתחו שוב את הפיננסים בעוד כמה דקות.');
         finSyncPoll();
       });
     }, 4000);
@@ -2840,7 +2912,7 @@
 
   function monthDetails(title, items, total, sheetTotal, withSource, canDel) {
     const diff = sheetTotal != null && Math.abs(Math.round(total) - Math.round(sheetTotal)) > 1;
-    return `<details class="card month-list"><summary>${esc(title)} – ${money(total)}</summary>
+    return `<details class="card month-list"><summary>${esc(title)} - ${money(total)}</summary>
       ${diff ? `<div class="notice small">בלשונית 2026: ${money(sheetTotal)} (ההפרש מתעדכן בעדכון הפיננסים הבא)</div>` : ''}
       ${items.length ? `<table class="mtable"><tbody>${items.map((x) => `<tr><td class="nowrap">${esc(x.date.slice(0, 5))}</td><td>${esc(x.name)}</td>${withSource ? `<td class="muted small">${esc(x.source || '')}</td>` : ''}<td class="nowrap amt">${money(x.amount)}</td>${canDel ? `<td class="nowrap">${x.app && !/^tmp-/.test(x.id) ? `<button type="button" class="icon-btn small" data-delman="${esc(x.id)}" aria-label="מחיקה" title="מחיקה">🗑</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="muted small">אין</div>'}
     </details>`;
@@ -2870,7 +2942,7 @@
     if (!full.length) return '';
     const avg = full.reduce((s, m) => s + m.income, 0) / full.length;
     const a = HEB_MONTHS_SHORT[full[0].m - 1], b = HEB_MONTHS_SHORT[full[full.length - 1].m - 1];
-    return `<div class="fin-line">ממוצע הכנסות חודשי <b>${money(avg)}</b> <span class="muted small">(${full.length > 1 ? a + '–' + b : a})</span></div>`;
+    return `<div class="fin-line">ממוצע הכנסות חודשי <b>${money(avg)}</b> <span class="muted small">(${full.length > 1 ? a + '-' + b : a})</span></div>`;
   }
   function renderFinanceEmpty(d, viewY) {
     shell('פיננסים', `<div class="card muted" style="margin-top:6px">אין נתונים לשנת ${viewY}</div>${finYearHtml(d, viewY)}`);
@@ -2905,7 +2977,7 @@
     if (b) {
       const dt = (x) => `<bdi>${esc(String(x).slice(0, 5))}</bdi>`;
       const amt = (n) => (n == null ? '—' : '₪' + Number(n).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-      lines.push(`<div class="fin-info">${b.error ? '<span title="העדכון האחרון נכשל – מוצגים הערכים הקודמים">⚠️</span> ' : ''}יתרה בעו״ש <bdi>383842</bdi>: <b>${amt(b.balance)}</b>${b.asOf ? ` (נכון ל-${dt(b.asOf)})` : ''}${b.nextCharge != null ? ` · חיוב הבא בכאל: <b>${amt(b.nextCharge)}</b>${b.chargeDate ? ` ב-${dt(b.chargeDate)}` : ''}` : ''}</div>`);
+      lines.push(`<div class="fin-info">${b.error ? '<span title="העדכון האחרון נכשל - מוצגים הערכים הקודמים">⚠️</span> ' : ''}יתרה בעו״ש <bdi>383842</bdi>: <b>${amt(b.balance)}</b>${b.asOf ? ` (נכון ל-${dt(b.asOf)})` : ''}${b.nextCharge != null ? ` · חיוב הבא בכאל: <b>${amt(b.nextCharge)}</b>${b.chargeDate ? ` ב-${dt(b.chargeDate)}` : ''}` : ''}</div>`);
     }
     if (f) {
       const mName = HEB_MONTHS[(f.month || 1) - 1];
@@ -2975,7 +3047,7 @@
       }).join('')}</div>` : '<div class="card muted">אין תנועות לבדיקה 🎉</div>'}
       ${debts ? `<div class="section-title">🔴 ${esc(debts.title)}</div><div class="card debts">
         ${Object.keys(debtUndo).filter((k) => undoLive('debt', k)).map((k) => `<div class="debt-row decided"><span class="grow small">נוקה: ${esc(debtUndo[k].name)} · ${money(debtUndo[k].amount)}</span><button class="btn small ghost" data-undebt="${esc(k)}">↶ ביטול</button></div>`).join('')}
-        ${debtItems.map((it) => it.head ? `<div class="debt-head">${esc(it.head)}${it.note ? ` <span class="debt-note">${esc(it.note)}</span>` : ''}</div>`
+        ${debtItems.map((it) => it.head ? `<div class="debt-head">${esc(it.head)}${it.note ? ` <span class="debt-note${/^⚠️/.test(it.note) ? ' warn' : ''}">${esc(it.note)}</span>` : ''}</div>`
           : it.key ? `<div class="debt-row" data-debt="${esc(it.key)}"><span class="grow"><b>${esc(it.name)}</b> · ${money(it.amount)} · ${esc(it.date)}${it.extra ? `<div class="muted small">${esc(it.extra)}</div>` : ''}</span><button class="btn small ghost" data-clear>נקה</button></div>`
           : `<div class="small">${esc(it.text)}</div>`).join('')}
       </div>` : ''}
@@ -2996,7 +3068,7 @@
       ${!isPrev && d.summary && d.summary.text ? `<details class="card"><summary>הצגת הסיכום המלא${d.summary.at ? ` · ${esc(d.summary.at)}` : ''}</summary>${pre(d.summary.text)}</details>` : ''}
       ${finYearHtml(d, viewY)}
       ${d.fixed ? `<div class="section-title">נספחים</div>
-      <details class="card month-list"><summary>הוצאות קבועות${d.fixed.total ? ` – ₪${esc(d.fixed.total)}` : ''}</summary>
+      <details class="card month-list"><summary>הוצאות קבועות${d.fixed.total ? ` - ₪${esc(d.fixed.total)}` : ''}</summary>
         <table class="mtable"><thead><tr><th>שם</th><th>חודש קודם</th><th>תדירות</th><th>חיוב אחרון</th></tr></thead><tbody>
         ${d.fixed.items.map((x) => `<tr><td>${esc(x.name)}</td><td class="nowrap amt">${x.amount && x.amount !== '-' ? '₪' + esc(x.amount) : '—'}</td><td class="small">${esc(x.freq)}</td><td class="nowrap small">${esc(x.last)}</td></tr>`).join('')}
         ${d.fixed.total ? `<tr class="total"><td><b>סה״כ</b></td><td class="nowrap amt">₪${esc(d.fixed.total)}</td><td></td><td></td></tr>` : ''}
@@ -3036,10 +3108,10 @@
   const BIT_EXPENSE_CATS = ['שיווק - תוכן', 'שיווק - פרסום ממומן', 'שיווק - לידים', 'תוכנות ומנויים', 'ציוד', 'תקשורת', 'רואה חשבון', 'שכר', 'עמלות סליקה'];
   function pickBitCat(r) {
     const sh = openSheet(`
-      <div class="row"><b class="grow">ביט עסקי – קטגוריה</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="row"><b class="grow">ביט עסקי - קטגוריה</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="small">${esc(r.desc)} · ₪${esc(r.amount)} · ${esc(r.date)}</div>
       <div class="field"><label for="bc-cat">קטגוריה</label><select id="bc-cat">${BIT_EXPENSE_CATS.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
-      <div class="muted small">החלטה חד-פעמית לשורה הזו – לא הופכת לכלל.</div>
+      <div class="muted small">החלטה חד-פעמית לשורה הזו - לא הופכת לכלל.</div>
       <button class="btn" data-save>✅ עסקי</button>`);
     sh.el.querySelector('[data-save]').onclick = () => { const cat = sh.el.querySelector('#bc-cat').value; sh.close(); decideTx(r, true, cat); };
   }
@@ -3049,7 +3121,7 @@
     sendWrite('finDecide', Object.assign({ id: r.id, business }, cat ? { cat } : {})).then((res) => {
       decided[r.id] = { business, cat: decided[r.id] && decided[r.id].cat, undo: res.undo };
       undoMark('dec', r.id); redrawStage2();
-      toast(business ? `✅ עסקי – ${r.desc}` : `❌ פרטי – ${r.desc}`);
+      toast(business ? `✅ עסקי - ${r.desc}` : `❌ פרטי - ${r.desc}`);
       markDerivedStale();
     }).catch((e) => { delete decided[r.id]; redrawStage2(); toast('לא נשמר: ' + e.message, true); });
   }
@@ -3058,7 +3130,7 @@
     if (!dc || !dc.undo) return toast('רגע, עוד נשמר…');
     delete decided[r.id];
     redrawStage2();
-    sendWrite('finDecide', { id: r.id, undo: dc.undo }).then(() => { toast('בוטל ✓ – חזר ל"לבדיקה"'); markDerivedStale(); })
+    sendWrite('finDecide', { id: r.id, undo: dc.undo }).then(() => { toast('בוטל ✓ - חזר ל"לבדיקה"'); markDerivedStale(); })
       .catch((e) => { decided[r.id] = dc; redrawStage2(); toast('הביטול לא בוצע: ' + e.message, true); });
   }
 
@@ -3068,7 +3140,7 @@
     const set = (v) => patchStore('finance', (dd) => { const x = dd.summary && dd.summary.invoices && (dd.summary.invoices.items || []).find((y) => y.key === it.key); if (x) x.cleared = v; });
     if (clear) { invUndo[it.key] = it; undoMark('inv', it.key); } else delete invUndo[it.key];
     set(clear); redrawStage2();
-    sendWrite('invClear', { key: it.key, undo: !clear }).then(() => toast(clear ? 'נוקה ✓ – לא יוצג שוב' : '↶ חזר לרשימה'))
+    sendWrite('invClear', { key: it.key, undo: !clear }).then(() => toast(clear ? 'נוקה ✓ - לא יוצג שוב' : '↶ חזר לרשימה'))
       .catch((e) => { if (clear) delete invUndo[it.key]; else invUndo[it.key] = it; set(!clear); redrawStage2(); toast('לא נשמר: ' + e.message, true); });
   }
   const anomUndo = {};   // key → חריג שנוקה (להצגת ↶)
@@ -3077,7 +3149,7 @@
     const set = (v) => patchStore('finance', (dd) => { const x = dd.summary && dd.summary.anomalies && (dd.summary.anomalies.items || []).find((y) => y.key === it.key); if (x) x.cleared = v; });
     if (clear) { anomUndo[it.key] = it; undoMark('anom', it.key); } else delete anomUndo[it.key];
     set(clear); redrawStage2();
-    sendWrite('anomClear', { key: it.key, undo: !clear }).then(() => toast(clear ? 'נוקה ✓ – לא יוצג שוב' : '↶ חזר לרשימה'))
+    sendWrite('anomClear', { key: it.key, undo: !clear }).then(() => toast(clear ? 'נוקה ✓ - לא יוצג שוב' : '↶ חזר לרשימה'))
       .catch((e) => { if (clear) delete anomUndo[it.key]; else anomUndo[it.key] = it; set(!clear); redrawStage2(); toast('לא נשמר: ' + e.message, true); });
   }
   function setDebtCleared(key, val) {
@@ -3086,7 +3158,7 @@
   function clearDebt(it) {
     if (!it) return;
     debtUndo[it.key] = it; undoMark('debt', it.key); setDebtCleared(it.key, true); redrawStage2();
-    sendWrite('debtClear', { type: it.type, name: it.name, amount: it.amount, date: it.date, extra: it.extra || '' }).then(() => toast('נוקה ✓ – לא יופיע שוב בסיכום'))
+    sendWrite('debtClear', { type: it.type, name: it.name, amount: it.amount, date: it.date, extra: it.extra || '' }).then(() => toast('נוקה ✓ - לא יופיע שוב בסיכום'))
       .catch((e) => { delete debtUndo[it.key]; setDebtCleared(it.key, false); redrawStage2(); toast('לא נשמר: ' + e.message, true); });
   }
   function unclearDebt(key) {
@@ -3188,7 +3260,7 @@
           <div class="rem-row">
             <div class="grow rem-main"><div class="rem-text">${esc(r.text)}</div>${r.date ? `<div class="rem-date ${past ? 'past' : ''}">${esc(fmtIso(r.date))}${r.time ? ' · ' + esc(r.time) : ''}${past ? ' · עבר' : ''}</div>` : ''}</div>
             ${scope === 'home' && remAlarmOn(r) ? `<a class="rem-btn rem-alarm" href="${esc(remAlarmUrl(r))}" aria-label="שעון מעורר" title="שעון מעורר (קיצור הדרך Liel Alarm)">⏰</a>` : ''}
-            ${scope === 'home' && remCanCal() ? `<button type="button" class="rem-btn rem-calbtn ${r.cal ? 'on' : ''}" data-rem-cal aria-pressed="${!!r.cal}" aria-label="${r.cal ? 'ביומן – להסיר מהיומן' : 'הוספה ליומן'}" title="${r.cal ? 'ביומן – לחיצה מסירה' : 'הוספה ליומן'}">📅</button>` : ''}
+            ${scope === 'home' && remCanCal() ? `<button type="button" class="rem-btn rem-calbtn ${r.cal ? 'on' : ''}" data-rem-cal aria-pressed="${!!r.cal}" aria-label="${r.cal ? 'ביומן - להסיר מהיומן' : 'הוספה ליומן'}" title="${r.cal ? 'ביומן - לחיצה מסירה' : 'הוספה ליומן'}">📅</button>` : ''}
             <button type="button" class="rem-btn rem-hover-del" data-rem-del aria-label="מחיקה" title="מחיקה">🗑</button>
             <button type="button" class="rem-btn" data-rem-edit aria-label="עריכה" title="עריכה">✎</button>
             <button type="button" class="rem-btn" data-rem-done aria-label="בוצע" title="בוצע">✓</button>
@@ -3206,7 +3278,7 @@
       const items = list.filter((r) => catOf(r) === c.id);
       const open = i === 0 || remAllMode || !!remCatOpen[c.id];
       const head = `<span class="rem-dot" aria-hidden="true"></span><b class="grow rem-cat-name">${esc(c.name)}${items.length ? ` (${items.length})` : ''}</b>
-          <button type="button" class="rem-btn" data-cat-edit="${esc(c.id)}" aria-label="שם וצבע – ${esc(c.name)}" title="שם וצבע">✎</button>
+          <button type="button" class="rem-btn" data-cat-edit="${esc(c.id)}" aria-label="שם וצבע - ${esc(c.name)}" title="שם וצבע">✎</button>
           <button type="button" class="btn small secondary" data-act="rem-add" data-scope="home" data-cat="${esc(c.id)}">＋ תזכורת</button>`;
       const body = `<div class="rem-list">${items.length ? items.map((r) => remRowHtml(r, 'home', today)).join('') : '<div class="muted small">אין תזכורות</div>'}</div>`;
       if (i === 0) return `<div class="rem-cat main" style="--rc:${remRgb(c.color)}"><div class="rem-cat-head">${head}</div>${body}</div>`;
@@ -3227,7 +3299,7 @@
     const isDef = c && c.id === '';
     let color = c ? c.color : 'green';
     const sh = openSheet(`
-      <div class="row"><b class="grow">${c ? 'קטגוריה – שם וצבע' : 'קטגוריה חדשה'}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="row"><b class="grow">${c ? 'קטגוריה - שם וצבע' : 'קטגוריה חדשה'}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="field"><label for="rc-name">שם</label><input id="rc-name" maxlength="40" value="${c ? esc(c.name) : ''}" placeholder="למשל: בית, עבודה, קניות"></div>
       <div class="field"><label>צבע</label><div class="rc-colors" role="radiogroup">${Object.keys(REM_COLORS).map((k) =>
         `<button type="button" class="rc-swatch ${k === color ? 'on' : ''}" data-color="${k}" role="radio" aria-checked="${k === color}" aria-label="${REM_COLORS[k][0]}" title="${REM_COLORS[k][0]}" style="--rc:${REM_COLORS[k][1]}"></button>`).join('')}</div></div>
@@ -3267,7 +3339,7 @@
     catOv()[id] = { st, at: Date.now(), ok: 0 }; catSaveOv(); redrawHome();
     const opId = newOpId();
     const p = Object.assign({}, params, { opId });
-    obAdd({ opId, action, desc: desc + ' – ' + String(st.name || '').slice(0, 40), at: Date.now(), params: p });
+    obAdd({ opId, action, desc: desc + ' - ' + String(st.name || '').slice(0, 40), at: Date.now(), params: p });
     syncStart();
     undoChain = undoChain.then(async () => {
       try {
@@ -3349,7 +3421,7 @@
   function openCalPick(curDate, onPick, onCancel) {
     const def = nextRoundHour();
     const sh = openSheet(`
-      <div class="row"><b class="grow">📅 הוספה ליומן – מתי?</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="row"><b class="grow">📅 הוספה ליומן - מתי?</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="row">
         <div class="field grow"><label for="cp-date">תאריך</label><input id="cp-date" type="date" value="${esc(curDate || def.date)}"></div>
         <div class="field grow"><label for="cp-time">שעה</label><input id="cp-time" type="time" value="${esc(def.time)}"></div>
@@ -3410,7 +3482,7 @@
     state.undoCount++; state.redoCount = 0; updateUndoBtn();
     const opId = newOpId();
     const p = Object.assign({}, params, { opId }, scope === 'home' ? { list: 'home' } : {});
-    obAdd({ opId, action, desc: desc + ' – ' + String((after || before || {}).text || '').slice(0, 40), at: Date.now(), params: p });
+    obAdd({ opId, action, desc: desc + ' - ' + String((after || before || {}).text || '').slice(0, 40), at: Date.now(), params: p });
     syncStart();
     undoChain = undoChain.then(async () => {
       try {
@@ -3450,10 +3522,10 @@
   }
   /** הודעה ברורה על המסך (לא רק טוסט) כשפעולה על תזכורת לא נשמרה */
   function remFailNotice(desc, text, why) {
-    const what = esc(desc) + (text ? ' – <b>' + esc(String(text).slice(0, 60)) + '</b>' : '');
+    const what = esc(desc) + (text ? ' - <b>' + esc(String(text).slice(0, 60)) + '</b>' : '');
     openSheet(`<div class="row"><b class="grow">⚠️ ${why === false ? 'עוד לא נשמר' : 'לא נשמר'}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="small">${what}</div>
-      <div class="small">${why === false ? 'אין חיבור לשרת (ניסיתי 3 פעמים). השינוי נשאר על המסך ובתור, וישלח לבד כשהחיבור יחזור.' : 'השרת לא קיבל את השינוי: ' + esc(why || 'שגיאה') + '. התזכורת הוחזרה למצב הקודם – נסה שוב.'}</div>
+      <div class="small">${why === false ? 'אין חיבור לשרת (ניסיתי 3 פעמים). השינוי נשאר על המסך ובתור, וישלח לבד כשהחיבור יחזור.' : 'השרת לא קיבל את השינוי: ' + esc(why || 'שגיאה') + '. התזכורת הוחזרה למצב הקודם - נסה שוב.'}</div>
       <button class="btn" data-x>הבנתי</button>`);
   }
   function redrawHome() { if (location.hash === '#/home' && store.get('home') && !isEditing()) renderHome(store.get('home')); }
@@ -3483,7 +3555,7 @@
       </div>
       ${canCal ? `<label class="toggle-row" id="rm-cal-row"><input type="checkbox" id="rm-cal" ${r && r.cal ? 'checked' : ''}> 📅 הוספה ליומן</label>` : ''}
       ${cats.length > 1 ? `<div class="field"><label for="rm-cat">קטגוריה</label><select id="rm-cat">${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === curCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
-      <div class="muted small">${home ? 'עם שעה – התראה בדיוק בשעה הזו (גם בלילה). שעה בלי תאריך – הפעם הבאה שהשעה מגיעה. תאריך בלי שעה – ערב לפני ב-18:00.' : 'עם תאריך – תגיע התראה יום לפני ב-15:00.'}</div>
+      <div class="muted small">${home ? 'עם שעה - התראה בדיוק בשעה הזו (גם בלילה). שעה בלי תאריך - הפעם הבאה שהשעה מגיעה. תאריך בלי שעה - ערב לפני ב-18:00.' : 'עם תאריך - תגיע התראה יום לפני ב-15:00.'}</div>
       <div class="notice small" id="rm-warn" hidden></div>
       <button class="btn" data-save>${r ? 'שמירה' : 'הוספה'}</button>`);
     const $ = (q) => sh.el.querySelector(q);
@@ -3590,7 +3662,7 @@
         <div class="field grow"><label for="mt-date">תאריך</label><input id="mt-date" type="date" value="${isoToday()}"></div>
         <div class="field grow"><label for="mt-amount">סכום (₪)</label><input id="mt-amount" type="number" inputmode="decimal" min="1" step="0.01"></div>
       </div>
-      <div class="field"><label for="mt-desc">${exp ? 'שם ההוצאה' : 'תיאור'}</label><input id="mt-desc" placeholder="${exp ? 'למשל: צילום סרטונים' : 'למשל: ליווי מאמנים – שם המאמן'}"></div>
+      <div class="field"><label for="mt-desc">${exp ? 'שם ההוצאה' : 'תיאור'}</label><input id="mt-desc" placeholder="${exp ? 'למשל: צילום סרטונים' : 'למשל: ליווי מאמנים - שם המאמן'}"></div>
       <div class="field"><label for="mt-src">${exp ? 'אמצעי תשלום' : 'מקור'}</label><select id="mt-src">${exp
         ? '<option value="card">כרטיס</option><option value="bank">העברה</option><option value="cash">מזומן</option><option value="bit">ביט</option>'
         : '<option value="bit">ביט</option><option value="bank">העברה בנקאית</option><option value="cash">מזומן</option>'}</select></div>
@@ -3621,7 +3693,7 @@
         const when = f.date === isoToday() ? 'היום' : 'ב-' + dd0 + '/' + mo;
         const q = openSheet(`
           <div class="row"><b class="grow">⚠️ ${exp ? 'הוצאה' : 'הכנסה'} דומה כבר קיימת</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-          <div>כבר יש ${exp ? 'הוצאה' : 'הכנסה'} של ${money(Number(f.amount))}${exp ? '' : ' ב' + esc(srcLabel)} ${when} – להוסיף בכל זאת?</div>
+          <div>כבר יש ${exp ? 'הוצאה' : 'הכנסה'} של ${money(Number(f.amount))}${exp ? '' : ' ב' + esc(srcLabel)} ${when} - להוסיף בכל זאת?</div>
           <div class="row" style="margin-top:12px"><button class="btn grow" data-ok>הוספה</button><button class="btn ghost" data-x>ביטול</button></div>`);
         let ok = false;
         const okBtn = q.el.querySelector('[data-ok]');
@@ -3697,7 +3769,7 @@
     const fromLead = !!pre.fromLead;
     const sh = openSheet(`
       <div class="row"><b class="grow">קליטת מאמן חדש</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-      ${fromLead ? '<div class="notice info small">תוצאת הזום סומנה "נסגר" ✓ – לקלוט אותו כמאמן?</div>' : ''}
+      ${fromLead ? '<div class="notice info small">תוצאת הזום סומנה "נסגר" ✓ - לקלוט אותו כמאמן?</div>' : ''}
       <div class="field"><label>מסלול</label>
         <div class="seg"><button type="button" class="chip ${fromLead ? '' : 'on'}" data-track="פרימיום">פרימיום</button><button type="button" class="chip" data-track="בייסיק">בייסיק</button></div></div>
       <div class="field"><label for="ob-name">שם מלא</label><input id="ob-name" autocomplete="off" value="${esc(pre.name || '')}"></div>
@@ -3712,7 +3784,7 @@
     const showExisting = () => {
       const c = coachByEmail($('#ob-email').value.trim().toLowerCase());
       const w = $('#ob-warn');
-      if (c) { w.hidden = false; w.textContent = `⚠️ המייל הזה כבר קיים בתפעול – ${c.name} (${c.left == null ? '—' : c.left} פגישות נשארו). קליטה לא תישלח.`; }
+      if (c) { w.hidden = false; w.textContent = `⚠️ המייל הזה כבר קיים בתפעול - ${c.name} (${c.left == null ? '—' : c.left} פגישות נשארו). קליטה לא תישלח.`; }
       else if (/כבר קיים בתפעול/.test(w.textContent)) { w.hidden = true; w.textContent = ''; }
     };
     $('#ob-email').addEventListener('input', showExisting);
@@ -3739,9 +3811,9 @@
       const cs = store.get('coaches');
       if (cs && cs.coaches.some((c) => String(c.email).toLowerCase().split(/[,;\s]+/).includes(f.email))) return bad(`${f.name} כבר ברשימת המאמנים (לפי המייל)`);
       sh.close();
-      confirmSheet('אישור קליטה', `<div>לקלוט את <b>${esc(f.name)}</b> – ${esc(f.track)} – <b>${f.n}</b> פגישות?</div>
+      confirmSheet('אישור קליטה', `<div>לקלוט את <b>${esc(f.name)}</b> - ${esc(f.track)} - <b>${f.n}</b> פגישות?</div>
         <div class="muted small ltr-text">${esc(f.email)} · ${esc(f.phone)}</div>
-        <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ההודעה בווטסאפ – רק כשתלחץ.</div>`,
+        <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ההודעה בווטסאפ - רק כשתלחץ.</div>`,
       'לקלוט', () => submitOnboard(f));
     };
   }
@@ -3756,7 +3828,7 @@
       if (r.exists) { onbLocal = onbLocal.filter((x) => x !== tmp); redrawOnboard(); return toast(r.message, true); }
       tmp.rid = r.rid;
       redrawOnboard();
-      toast('נשלח ✓ – הקליטה רצה (כדקה). המצב מופיע בפעמון 🔔');
+      toast('נשלח ✓ - הקליטה רצה (כדקה). המצב מופיע בפעמון 🔔');
       pollOnboardNotifs(0);
     }).catch((e) => {
       onbLocal = onbLocal.filter((x) => x !== tmp); redrawOnboard();
@@ -3820,7 +3892,7 @@
         </div>`).join('')}</div>` : '<div class="card muted">עוד אין קליטות מהאפליקציה</div>'}`, { back: true });
     $app.querySelector('[data-act="onboard"]').onclick = openOnboard;
     $app.querySelector('[data-act="onboard-test"]').onclick = () => confirmSheet('בדיקת קליטה',
-      '<div class="small">שולח לטופס קליטה של "בדיקת אפליקציה". הסקריפט מזהה שזו בדיקה: <b>לא נוגע ב-Wix, לא יוצר קבצים, לא כותב לתפעול ולא שולח טלגרם</b> – רק מחזיר סטטוס. בסוף תגיע התראה, והתגובה נמחקת מהטופס (בגיליון התשובות תישאר שורת בדיקה).</div>',
+      '<div class="small">שולח לטופס קליטה של "בדיקת אפליקציה". הסקריפט מזהה שזו בדיקה: <b>לא נוגע ב-Wix, לא יוצר קבצים, לא כותב לתפעול ולא שולח טלגרם</b> - רק מחזיר סטטוס. בסוף תגיע התראה, והתגובה נמחקת מהטופס (בגיליון התשובות תישאר שורת בדיקה).</div>',
       'לשלוח בדיקה', () => submitOnboard({ name: 'בדיקת אפליקציה', track: 'בייסיק', email: 'app-test@example.com' }, { test: true }));
     $app.querySelectorAll('[data-rerun]').forEach((b) => {
       const x = items.find((y) => y.rid === b.dataset.rerun);
@@ -3836,7 +3908,7 @@
   function gapKeyOf(r) { return r.name + '|' + (r.last || 'none'); }
   function gapSectionHtml(d) {
     const g = d.gap;
-    if (!g) return '<div class="section-title">לא בוצעה פגישה 3 שבועות</div><div class="card muted small">מחושב ברקע מהיומן – יופיע תוך כמה דקות</div>';
+    if (!g) return '<div class="section-title">לא בוצעה פגישה 3 שבועות</div><div class="card muted small">מחושב ברקע מהיומן - יופיע תוך כמה דקות</div>';
     const rows = g.rows.filter((r) => !gapUndo[gapKeyOf(r)]);
     return `<div class="section-title">לא בוצעה פגישה 3 שבועות${rows.length ? ` (${rows.length})` : ''}</div>
       ${Object.keys(gapUndo).filter((k) => undoLive('gap', k)).map((k) => `<div class="card mrow decided"><div class="grow small">נוקה: <b>${esc(gapUndo[k].name)}</b></div><button class="btn small ghost" data-ungap="${esc(k)}">↶ ביטול</button></div>`).join('')}
@@ -3856,7 +3928,7 @@
     if (!r) return;
     if (clear) { gapUndo[key] = r; undoMark('gap', key); } else delete gapUndo[key];
     redrawStage2();
-    sendWrite('gapClear', { name: r.name, last: r.last, undo: !clear }).then(() => toast(clear ? 'נוקה ✓ – יחזור אם לא תהיה פגישה 3 שבועות אחרי הפגישה הבאה' : '↶ חזר לרשימה'))
+    sendWrite('gapClear', { name: r.name, last: r.last, undo: !clear }).then(() => toast(clear ? 'נוקה ✓ - יחזור אם לא תהיה פגישה 3 שבועות אחרי הפגישה הבאה' : '↶ חזר לרשימה'))
       .catch((e) => { if (clear) delete gapUndo[key]; else gapUndo[key] = r; redrawStage2(); toast('לא נשמר: ' + e.message, true); });
   }
 
@@ -3895,14 +3967,14 @@
         obRemove(opId);
         dropUndoLocal(undoEntry); state.undoCount = Math.max(0, state.undoCount - 1); updateUndoBtn();
         coachLocal(undoEntry); redrawStage2();   // חוזר למצב הקודם
-        if (e.code !== 'AUTH') toast(e.soft ? e.message : 'השמירה נכשלה – נסה שוב · ' + e.message, true);
+        if (e.code !== 'AUTH') toast(e.soft ? e.message : 'השמירה נכשלה - נסה שוב · ' + e.message, true);
       } finally { syncEnd(); }
     });
   }
   function openCoachAdd() {
     const sh = openSheet(`
       <div class="row"><b class="grow">הוספת מאמן ידנית</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-      <div class="muted small">רק לרשימת "תפעול" – בלי Wix, בלי קובץ ובלי ווטסאפ.</div>
+      <div class="muted small">רק לרשימת "תפעול" - בלי Wix, בלי קובץ ובלי ווטסאפ.</div>
       <div class="field"><label for="ca-name">שם</label><input id="ca-name" autocomplete="off"></div>
       <div class="field"><label for="ca-email">מייל</label><input id="ca-email" type="email" inputmode="email" class="ltr-input" autocomplete="off"></div>
       <div class="field"><label for="ca-n">פגישות בחבילה</label><input id="ca-n" type="number" min="1" max="50" inputmode="numeric" style="width:100px"></div>
@@ -3919,14 +3991,14 @@
       const ex = coachByEmail(email);
       if (ex) return bad(`${ex.name} כבר ברשימה (לפי המייל)`);
       sh.close();
-      coachOp('coachAdd', { name, email, n }, 'הוספת מאמן – ' + name, { kind: 'coachAdd', name, email, n });
-      toast(`נוסף ✓ – ${name} (${n} פגישות)`);
+      coachOp('coachAdd', { name, email, n }, 'הוספת מאמן - ' + name, { kind: 'coachAdd', name, email, n });
+      toast(`נוסף ✓ - ${name} (${n} פגישות)`);
     };
   }
   function minusOne(c) {
     if (!(c.left > 0)) return;
     confirmSheet('הורדת פגישה', `<div>להוריד פגישה ל<b>${esc(c.name)}</b>? יישארו <b>${c.left - 1}</b></div><div class="muted small">יירשם גם ב"יומן פגישות" כ"הורדה ידנית". ↶ מבטל.</div>`, 'להוריד', () => {
-      coachOp('coachMinus', { name: c.name, email: c.email }, 'הורדת פגישה – ' + c.name, { kind: 'coachMinus', name: c.name, email: c.email });
+      coachOp('coachMinus', { name: c.name, email: c.email }, 'הורדת פגישה - ' + c.name, { kind: 'coachMinus', name: c.name, email: c.email });
     });
   }
 
@@ -3964,10 +4036,10 @@
       <div class="card small">
         <div>טריגר שינוי ביומן: ${x.calTrigger === 'ok' ? '⚡ פעיל (+ גיבוי כל 30 דק׳)' : esc(x.calTrigger || '')}</div>
         <div>הרשאת כתיבה ליומן: ${x.calendarWrite ? '✅' : '❌'}</div>
-        ${z ? `<div>אחרון: ${esc(z.name)}${z.seconds != null ? ` – עודכן תוך ${z.seconds < 120 ? z.seconds + ' שניות' : Math.round(z.seconds / 60) + ' דקות'}` : ''} (${esc(z.via || '')}, התאמה לפי ${esc(z.how || '')})</div>` : ''}
+        ${z ? `<div>אחרון: ${esc(z.name)}${z.seconds != null ? ` - עודכן תוך ${z.seconds < 120 ? z.seconds + ' שניות' : Math.round(z.seconds / 60) + ' דקות'}` : ''} (${esc(z.via || '')}, התאמה לפי ${esc(z.how || '')})</div>` : ''}
       </div>
       <div class="section-title">זמני שמירה במכשיר הזה (גרסה ${esc(APP_VERSION || '?')})</div>
-      <div class="card small">${perfRows ? `<table class="mtable"><thead><tr><th>מתי</th><th>פעולה</th><th>סה״כ שנ׳</th><th>בשרת שנ׳</th></tr></thead><tbody>${perfRows}</tbody></table>` : 'עוד אין מדידות – שמרו משהו בכרטיס ליד וחזרו לכאן'}</div>
+      <div class="card small">${perfRows ? `<table class="mtable"><thead><tr><th>מתי</th><th>פעולה</th><th>סה״כ שנ׳</th><th>בשרת שנ׳</th></tr></thead><tbody>${perfRows}</tbody></table>` : 'עוד אין מדידות - שמרו משהו בכרטיס ליד וחזרו לכאן'}</div>
       <div class="section-title">Push</div>
       <div class="card small">${x.push ? 'Firebase מוגדר ✅' : 'Firebase לא מוגדר'}</div>`, { back: true });
   }
@@ -4016,7 +4088,7 @@
     const failed = p.failed && p.failed.length;
     onbPopPending = !!p.pending;
     onbPopEl.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="קליטת מאמן">
-      <div class="row"><b class="grow">${p.pending ? '⏳' : failed ? '⚠️' : '✅'} ${esc(p.name)} ${p.pending ? '– קליטה בתהליך...' : 'נקלט/ה'}${p.track ? ' · ' + esc(p.track) : ''}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="row"><b class="grow">${p.pending ? '⏳' : failed ? '⚠️' : '✅'} ${esc(p.name)} ${p.pending ? '- קליטה בתהליך...' : 'נקלט/ה'}${p.track ? ' · ' + esc(p.track) : ''}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="pre onb-pop-text">${esc(p.summary || '')}</div>
       ${p.wa ? `<a class="btn green" data-wa href="${esc(p.wa)}" target="_blank" rel="noopener">📲 שליחת הלינקים בווטסאפ</a>` : `<div class="muted small">${p.pending ? 'קישור הווטסאפ יופיע כשהקליטה תסתיים' : 'אין קישור ווטסאפ (הקליטה לא הושלמה)'}</div>`}
     </div>`;
@@ -4143,14 +4215,14 @@
       <div class="section-title">אילו התראות לקבל</div>
       <div class="card">
         ${(d.types || []).map((t) => `<label class="toggle-row"><input type="checkbox" data-type="${esc(t.k)}" ${d.settings[t.k] ? 'checked' : ''}> ${esc(t.icon)} ${esc(t.label)}</label>`).join('')}
-        <div class="muted small">מה שמכובה – לא יופיע בפעמון ולא יגיע לטלפון.</div>
-        ${isAdmin() && !state.viewAs ? '<div class="muted small" style="margin-top:6px">💳 📊 🏁 בשעות 23:00–07:00 נשמרים בפעמון ונשלחים לטלפון ב-07:00 (מאוחד). ⚠️ ביטול מאוחר – תמיד מיד.</div>' : ''}
+        <div class="muted small">מה שמכובה - לא יופיע בפעמון ולא יגיע לטלפון.</div>
+        ${isAdmin() && !state.viewAs ? '<div class="muted small" style="margin-top:6px">💳 📊 🏁 בשעות 23:00-07:00 נשמרים בפעמון ונשלחים לטלפון ב-07:00 (מאוחד). ⚠️ ביטול מאוחר - תמיד מיד.</div>' : ''}
       </div>
       ${isAdmin() && !state.viewAs ? '<button class="btn secondary" data-act="notify-test" style="margin-top:12px;width:100%">🧪 שליחת התראות בדיקה (4 הסוגים)</button>' : ''}
       ${isAdmin() && !state.viewAs ? '<button class="btn secondary" data-act="onboard-test" style="margin-top:8px;width:100%">🧪 בדיקת קליטה (בלי Wix ובלי קבצים)</button>' : ''}`, { back: true });
     const ot = $app.querySelector('[data-act="onboard-test"]');
     if (ot) ot.onclick = () => confirmSheet('בדיקת קליטה',
-      '<div class="small">שולח לטופס קליטה של "בדיקת אפליקציה". הסקריפט מזהה שזו בדיקה: <b>לא נוגע ב-Wix, לא יוצר קבצים, לא כותב לתפעול ולא שולח טלגרם</b> – רק מחזיר סטטוס. המצב מופיע בפעמון 🔔, והתגובה נמחקת מהטופס (בגיליון התשובות תישאר שורת בדיקה).</div>',
+      '<div class="small">שולח לטופס קליטה של "בדיקת אפליקציה". הסקריפט מזהה שזו בדיקה: <b>לא נוגע ב-Wix, לא יוצר קבצים, לא כותב לתפעול ולא שולח טלגרם</b> - רק מחזיר סטטוס. המצב מופיע בפעמון 🔔, והתגובה נמחקת מהטופס (בגיליון התשובות תישאר שורת בדיקה).</div>',
       'לשלוח בדיקה', () => submitOnboard({ name: 'בדיקת אפליקציה', track: 'בייסיק', email: 'app-test@example.com' }, { test: true }));
     const nt = $app.querySelector('[data-act="notify-test"]');
     if (nt) nt.onclick = () => {

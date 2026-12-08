@@ -256,7 +256,7 @@ function removeGhostRow_(cfg, g) {
   const headers = sh.getRange(2, 1, 1, width).getDisplayValues()[0].map(normHeader_);
   const pc = headers.indexOf('טלפון'), nc = headers.indexOf('שם מלא');
   const last = sh.getLastRow();
-  if (last < 3 || pc < 0) return 'לא מצאתי את השורה בגוסטינג – כדאי לבדוק ידנית';
+  if (last < 3 || pc < 0) return 'לא מצאתי את השורה בגוסטינג - כדאי לבדוק ידנית';
   const data = sh.getRange(3, 1, last - 2, width).getDisplayValues();
   const matches = function (r) {
     return phoneKey_(r[pc]) === phoneKey_(g.phone) && (nc < 0 || String(r[nc]).trim() === String(g.name || '').trim());
@@ -268,7 +268,7 @@ function removeGhostRow_(cfg, g) {
     data.forEach(function (r, i) { if (matches(r)) hits.push(i + 3); });
     if (hits.length === 1) target = hits[0];
   }
-  if (!target) return 'לא מצאתי את השורה בגוסטינג – כדאי לבדוק ידנית';
+  if (!target) return 'לא מצאתי את השורה בגוסטינג - כדאי לבדוק ידנית';
   sh.deleteRow(target);
   invalidateGhost_();
   return 'הוסר מהגוסטינג';
