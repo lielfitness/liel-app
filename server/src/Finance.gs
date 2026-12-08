@@ -251,12 +251,12 @@ function actionCoachRenew_(req, ctx) {
 }
 /**
  * עריכת מאמן (08/12/2026): שם/מיילים בתפעול + השם ב"יומן פגישות" (בסקריפט הפגישות, בנעילה אחת).
- * כאן: "נקה" של "3 שבועות בלי פגישה" עובר לשם החדש, ואם ליאל סימן – גם שם הקובץ המשותף "ליווי מקצועי - <שם>" בדרייב.
+ * כאן: "נקה" של "3 שבועות בלי פגישה" עובר לשם החדש. שם הקובץ המשותף לא משתנה (drive.readonly) – ליאל משנה ידנית מהקישור בחלון.
  */
 function actionCoachEdit_(req, ctx) {
   const r = finCall_('coachEdit', { name: String(req.name || ''), email: String(req.email || '').split(/[,;\s]+/)[0], newName: String(req.newName || ''), emails: String(req.emails || '') });
   CacheService.getScriptCache().removeAll(['coach_v1', COACH_CNT_CACHE_]);
-  if (!r || !r.changed || !r.changedName) return Object.assign({ file: null }, r);
+  if (!r || !r.changed || !r.changedName) return r;
   const oldName = r.oldName, nn = r.newName;
   try {   // "נקה" ב-3 שבועות (מפתח: שם|פגישה אחרונה) + הרשימה השמורה
     const g = sysRows_('gapClear');
@@ -266,9 +266,7 @@ function actionCoachEdit_(req, ctx) {
     const gd = readJsonProp_('GAP_DATA', null);
     if (gd && gd.rows) { gd.rows.forEach(function (x) { if (x.name === oldName) x.name = nn; }); writeJsonProp_('GAP_DATA', gd); }
   } catch (e) { console.warn('coachEdit gap: ' + e); }
-  let file = null;
-  if (req.renameFile) file = coachFileRename_(oldName, nn, (r.oldEmails || []).concat(r.emails || []));   // הקובץ שותף עם המייל הקודם
-  return Object.assign({ file: file }, r);
+  return r;   // שם הקובץ המשותף לא משתנה מכאן – לשרת יש רק drive.readonly (ליאל, 08/12/2026). חלון האישור מציג קישור לקובץ.
 }
 /** הקובץ המשותף של המאמן בדרייב. בפועל (בדיקה 08/12/2026) כל הקבצים – פרימיום ובייסיק – נקראים "ליווי מקצועי - <שם>"
  *  (כך יוצר אותם סקריפט הקליטה); יש גם קובץ ישן אחד "ליווי מקצועי פרימיום - <שם>". "עותק של…" ושאר הקבצים – לא נחשבים.
@@ -282,25 +280,21 @@ function coachFileFind_(name, emails) {
     });
     if (!found.length) return { state: 'none', files: [], note: 'לא נמצא בדרייב קובץ בשם "ליווי מקצועי - ' + name + '"' };
     const mine = emails.length ? found.filter(function (x) {
-      try { return x.f.getEditors().concat(x.f.getViewers()).some(function (u) { return emails.indexOf(String(u.getEmail() || '').toLowerCase()) >= 0; }); } catch (e) { return false; }
+      try { return x.f.getEditors().concat(x.f.getViewers()).some(function (u) { return emails.indexOf(String(u.getEmail() || '').toLowerCase()) >= 0; }); }
+      catch (e) { console.error('coachFileFind_ שיתופים (' + x.f.getId() + '): ' + (e && e.message || e)); return false; }
     }) : (found.length === 1 ? found : []);
     if (!mine.length) return { state: 'notShared', files: [], note: 'נמצא קובץ "' + found[0].pre + name + '", אבל הוא לא משותף עם המייל של המאמן' };
     return { state: 'found', files: mine, note: mine.map(function (x) { return '"' + x.pre + name + '"'; }).join(', ') };
-  } catch (e) { return { state: 'error', files: [], note: 'הבדיקה בדרייב נכשלה: ' + String(e.message || e).slice(0, 120) }; }
-}
-function coachFileRename_(oldName, nn, emails) {
-  const r = coachFileFind_(oldName, emails);
-  if (r.state !== 'found') return { renamed: 0, note: r.note + ' - שם הקובץ לא שונה' };
-  try {
-    r.files.forEach(function (x) { x.f.setName(x.pre + nn); });
-    return { renamed: r.files.length, note: 'שם הקובץ המשותף שונה ל"' + r.files[0].pre + nn + '"' };
-  } catch (e) { return { renamed: 0, note: 'שינוי שם הקובץ נכשל: ' + String(e.message || e).slice(0, 120) }; }
+  } catch (e) {
+    console.error('coachFileFind_: ' + (e && e.message || e));
+    return { state: 'error', files: [], note: 'הבדיקה בדרייב נכשלה: ' + String(e.message || e).slice(0, 120) };
+  }
 }
 /** לפני עריכת שם מאמן – קריאה בלבד: שורות ביומן (מדויק / דומה), לשוניות נוספות עם השם, והקובץ המשותף בדרייב */
 function actionCoachEditPreview_(req, ctx) {
   const r = finCall_('coachEditPreview', { name: String(req.name || '') }) || {};
   const f = coachFileFind_(r.name, (r.emails || []).map(function (e) { return String(e).toLowerCase(); }));
-  r.file = { state: f.state, note: f.note };
+  r.file = { state: f.state, note: f.note, files: f.files.map(function (x) { return { id: x.f.getId(), pre: x.pre }; }) };
   return r;
 }
 /** "🔄 עדכן עכשיו" בפיננסים: מתחיל את הסנכרון המלא בסקריפט הפיננסים (ברקע). כבר רץ – מחזיר את הריצה הקיימת. */

@@ -2779,19 +2779,18 @@
       const tabLine = (t) => t.tab === 'מעקב ביטולים (מערכת)'
         ? `"${esc(t.tab)}" (${t.count}) - לא מתעדכן: זה השם כפי שהוא ביומן גוגל, והזיהוי שם לפי מייל`
         : `"${esc(t.tab)}" (${t.count}) - לא מתעדכן אוטומטית, כדאי לבדוק`;
-      const cs = confirmSheet('עריכת מאמן - ' + c.name, `
+      confirmSheet('עריכת מאמן - ' + c.name, `
         ${nameChanged ? `<div>שם: <b>${esc(c.name)}</b> ← <b>${esc(name)}</b></div>
           <div class="small">יתעדכן ב"תפעול" ובכל השורות שלו ב"יומן פגישות" (${p.logRows} שורות עם השם המדויק).</div>
           ${sim.length ? `<div class="notice small" style="margin-top:6px">⚠️ ב"יומן פגישות" יש גם שורות עם שם דומה אבל לא זהה - הן <b>לא</b> יתעדכנו:<br>${sim.map((x) => `"${esc(x.name)}" (${x.count})`).join('<br>')}</div>` : ''}
           ${tabs.length ? `<div class="small" style="margin-top:6px">השם מופיע גם ב:<br>${tabs.map(tabLine).join('<br>')}</div>` : ''}` : ''}
         ${mailChanged ? `<div>מייל: <span class="ltr-text">${esc(oldEmails.join(', ') || '—')}</span> ← <b class="ltr-text">${esc(emails.join(', '))}</b></div>` : ''}
         ${nameChanged ? (fileOk
-          ? `<label class="row small" style="gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="ce-file"> לשנות גם את שם הקובץ המשותף: ${esc(p.file.note)} ← "ליווי מקצועי - ${esc(name)}"</label>
-          <div class="muted small">הקובץ משותף עם המאמן - הוא יראה את השם החדש.</div>`
+          ? `<div class="small" style="margin-top:8px">${(p.file.files || []).map((f) => `<a href="https://drive.google.com/open?id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">פתח את הקובץ ב-Drive</a>`).join(' · ')}
+          <div class="muted small">שם הקובץ לא משתנה אוטומטית. אם תרצה - פתח ושנה ל'${esc(((p.file.files || [])[0] || {}).pre || 'ליווי מקצועי - ')}${esc(name)}'</div></div>`
           : `<div class="notice small" style="margin-top:8px">⚠️ ${esc((p.file && p.file.note) || 'הקובץ המשותף לא נבדק')} - שם הקובץ לא ישתנה.</div>`) : ''}`, 'לשמור', () => {
-        const renameFile = !!(fileBox && fileBox.checked);
         toast('שומר…');
-        sendWrite('coachEdit', { name: c.name, email: c.email, newName: name, emails: emails.join(', '), renameFile }).then((r) => {
+        sendWrite('coachEdit', { name: c.name, email: c.email, newName: name, emails: emails.join(', ') }).then((r) => {
           if (r && r.changed) {
             patchStore('coaches', (dd) => {
               const cc = dd.coaches.find((x) => x.name === c.name); if (cc) { cc.name = r.newName; if (r.changedEmails) cc.email = (r.emails || []).join(', '); }
@@ -2804,11 +2803,9 @@
             if (r.changedName) history.replaceState(null, '', '#/coach/' + encodeURIComponent(r.newName));
           }
           redrawStage2(); markDerivedStale(); refreshStage2('coaches');
-          const fileFail = renameFile && r && r.file && !r.file.renamed;
-          toast('נשמר ✓' + (r && r.changedName ? ` - עודכנו ${r.logRows} שורות ב"יומן פגישות"` : '') + (r && r.file ? ' · ' + r.file.note : ''), fileFail);
+          toast('נשמר ✓' + (r && r.changedName ? ` - עודכנו ${r.logRows} שורות ב"יומן פגישות"` : ''));
         }).catch((e) => { toast('לא נשמר: ' + e.message, true); refreshStage2('coaches'); });
       });
-      const fileBox = cs.el.querySelector('#ce-file');
       };
     };
   }
