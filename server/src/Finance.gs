@@ -728,7 +728,7 @@ function finLock_(fn) {
 // ---------- ⚠️ חריגים: "נקה" לכל פריט (נשמר במערכת של האפליקציה) ----------
 function anomalyKey_(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
 /** השוואה יציבה: בלי מספרים, ₪, אחוזים ופסיקים – כך שאותו חריג עם סכום מעודכן נשאר "נוקה" (חודש אחר = טקסט אחר) */
-function anomalyStable_(t) { return anomalyKey_(t).replace(/[0-9₪%,.+\-]/g, '').replace(/\s+/g, ' ').trim(); }
+function anomalyStable_(t) { return anomalyKey_(t).replace(/[0-9₪%,.+\-–]/g, '').replace(/\s+/g, ' ').trim(); }
 function anomalyItems_(body) {
   const cleared = {};
   sysRows_('anomClear').rows.forEach(function (r) { if (r[0]) cleared[anomalyStable_(r[0])] = 1; });
