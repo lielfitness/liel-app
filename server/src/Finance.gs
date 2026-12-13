@@ -49,7 +49,8 @@ function coachesData_(fresh) {
   const cs = finTab_(ss, 'coaches');
   const coaches = [];
   // עמודה G "מלווה" (ריק = ליאל) – 13/12/2026. עמודה E (סכום) לא נשמרת כאן.
-  if (cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 7).getValues().forEach(function (r, i) {
+  // קוראים רק עמודות שקיימות בגיליון (עד G). אם אין עמודה G - כולם של ליאל
+  if (cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, Math.min(7, cs.getMaxColumns())).getValues().forEach(function (r, i) {
     if (!String(r[0]).trim()) return;
     coaches.push({ row: i + 2, name: String(r[0]).trim(), email: String(r[1] || '').trim(), pkg: r[2] === '' ? null : Number(r[2]), left: r[3] === '' ? null : Number(r[3]),
       mentor: String(r[6] || '').trim() === 'נדב' ? 'נדב' : '' });
@@ -253,9 +254,39 @@ function actionCoachMentor_(req, ctx) {
     if (!row) throw apiError_('NOT_FOUND', 'המאמן לא נמצא בתפעול');
     if (!sh.getRange(1, 7).getValue()) sh.getRange(1, 7).setValue('מלווה');
     sh.getRange(row, 7).setValue(mentor);
+    nadavListSafe_(sh);
   });
   CacheService.getScriptCache().removeAll(['coach_v1', TRAINER_CACHE_]);
   return { ok: true, mentor: mentor };
+}
+
+// ---------- רשימת המיילים של המאמנים של נדב (13/12/2026) ----------
+// גיליון נפרד "מאמנים של נדב (מערכת)", משותף עם נדב בצפייה בלבד. הסקריפט בחשבון של נדב קורא אותו כדי לדעת אילו פגישות
+// להעתיק ליומן המשותף. נבנה מחדש מתפעול (שם + מייל + G "מלווה"), רק מיילים. אותה פונקציה בסקריפט הקליטה ובסקריפט הפגישות (גיבוי שעתי).
+function nadavListRebuild_(ops) {
+  const id = getConfig_().nadavListId;
+  if (!id) return -1;
+  const all = [];
+  const n = ops.getLastRow() - 1;
+  if (n > 0 && ops.getMaxColumns() >= 7) ops.getRange(2, 1, n, 7).getValues().forEach(function (r) {
+    if (!String(r[0]).trim() || String(r[6]).trim() !== 'נדב') return;
+    String(r[1] || '').toLowerCase().split(/[,;\s]+/).forEach(function (e) { if (e.indexOf('@') > 0 && all.indexOf(e) < 0) all.push(e); });
+  });
+  all.sort();
+  const sh = SpreadsheetApp.openById(id).getSheets()[0];
+  const m = Math.max(0, sh.getLastRow() - 1);
+  const cur = m ? sh.getRange(2, 1, m, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+  if (sh.getRange(1, 1).getValue() === 'מייל' && cur.join(',') === all.join(',')) return all.length;
+  const rows = all.map(function (e) { return [e]; });
+  while (rows.length < m) rows.push(['']);              // כתיבה אחת – בלי רגע של רשימה ריקה
+  sh.getRange(1, 1).setValue('מייל');
+  if (rows.length) sh.getRange(2, 1, rows.length, 1).setValues(rows);
+  return all.length;
+}
+// תקלה ברשימה לא מכשילה את שינוי המלווה – הצילום השעתי בסקריפט הפגישות יתקן אותה
+function nadavListSafe_(ops) {
+  try { SpreadsheetApp.flush(); return nadavListRebuild_(ops); }
+  catch (e) { console.error('nadavList: ' + e.message); return -1; }
 }
 
 // ---------- פעולות שעוברות דרך סקריפט הפגישות ----------
