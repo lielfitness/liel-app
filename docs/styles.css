@@ -608,3 +608,11 @@ details.rem-cat[open] .rem-caret { transform: rotate(90deg); }
 .booking-top { flex-shrink: 0; position: sticky; top: 0; z-index: 2; }
 .booking-slow { margin: 8px 12px 0; flex-shrink: 0; }
 
+
+/* הסקשן של נדב (v94, 13/12/2026) */
+.tpay-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.tpay-row.total { font-size: 17px; border-top: 2px solid var(--line); }
+.tprog { height: 8px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 6px 0; }
+.tprog span { display: block; height: 100%; background: var(--brand); border-radius: 6px; }
+.empty-card { text-align: center; color: var(--muted); padding: 28px 16px; line-height: 1.6; }
+.pill.mentor-pill { background: var(--brand-soft); color: var(--brand-dark); font-size: 11px; }

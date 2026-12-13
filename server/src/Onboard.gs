@@ -22,6 +22,10 @@ function onbSubmit_(v) {
   const form = FormApp.openById(getConfig_().onboardFormId);
   const resp = form.createResponse();
   const byTitle = { 'מסלול': v.track, 'שם מלא': v.name, 'מייל': v.email, 'טלפון': v.phone };
+  // נדב (13/12/2026): "מלווה" ו"מקור" – רק אם השאלות כבר בטופס. בחירה שאינה ברירת המחדל בלי השאלה בטופס = שגיאה (לא נבלעת)
+  const titles = form.getItems().map(function (it) { return it.getTitle().trim(); });
+  if (v.mentor) { if (titles.indexOf('מלווה') >= 0) byTitle['מלווה'] = v.mentor; else if (v.mentor === 'נדב') throw apiError_('CONFIG', 'השאלה "מלווה" עוד לא נוספה לטופס - להריץ את addNadavQuestions בסקריפט הטופס'); }
+  if (v.source) { if (titles.indexOf('מקור') >= 0) byTitle['מקור'] = v.source; else if (v.source === 'הפנייה נדב') throw apiError_('CONFIG', 'השאלה "מקור" עוד לא נוספה לטופס - להריץ את addNadavQuestions בסקריפט הטופס'); }
   let filled = 0;
   form.getItems().forEach(function (it) {
     const val = byTitle[it.getTitle().trim()];
@@ -35,7 +39,7 @@ function onbSubmit_(v) {
     else return;
     filled++;
   });
-  if (filled < 4) throw apiError_('CONFIG', 'לא מצאתי בטופס את כל השדות (מסלול, שם מלא, מייל, טלפון) - אולי שמות השאלות השתנו');
+  if (filled < 4 + (byTitle['מלווה'] ? 1 : 0) + (byTitle['מקור'] ? 1 : 0)) throw apiError_('CONFIG', 'לא מצאתי בטופס את כל השדות (מסלול, שם מלא, מייל, טלפון) - אולי שמות השאלות השתנו');
   return resp.submit().getId();
 }
 
@@ -48,7 +52,8 @@ function actionOnboard_(req, ctx) {
     v = { track: 'בייסיק', name: 'בדיקת אפליקציה', email: 'app-test@example.com', phone: '0500000000', n: 6, test: true };
   } else {
     v = { track: String(req.track || ''), name: String(req.name || '').trim(), email: String(req.email || '').trim().toLowerCase(),
-      phone: String(req.phone || '').trim(), n: Number(req.n) };
+      phone: String(req.phone || '').trim(), n: Number(req.n),
+      mentor: req.mentor === 'נדב' ? 'נדב' : 'ליאל', source: req.source === 'הפנייה נדב' ? 'הפנייה נדב' : 'ליד שלי' };
     if (!ONB_DEFAULT_[v.track]) throw apiError_('BAD_REQUEST', 'מסלול לא תקין');
     if (v.name.length < 2) throw apiError_('BAD_REQUEST', 'חסר שם מלא');
     if (/^בדיקת אפליקציה/.test(v.name)) throw apiError_('BAD_REQUEST', 'השם הזה שמור לבדיקה');
@@ -76,7 +81,16 @@ function actionOnboardRerun_(req, ctx) {
   const row = onbRows_().filter(function (r) { return r.rid === req.rid; })[0];
   if (!row) throw apiError_('NOT_FOUND', 'הקליטה לא נמצאה');
   if (row.test) return actionOnboard_({ test: true }, ctx);
-  return actionOnboard_({ rerun: true, track: row.track, name: row.name, email: row.email, phone: row.phone, n: ONB_DEFAULT_[row.track] || 6 }, ctx);
+  // מלווה ומקור – מהתשובה המקורית בטופס (13/12/2026)
+  const orig = { mentor: '', source: '' };
+  try {
+    FormApp.openById(getConfig_().onboardFormId).getResponse(req.rid).getItemResponses().forEach(function (ir) {
+      const t = ir.getItem().getTitle().trim();
+      if (t === 'מלווה') orig.mentor = String(ir.getResponse());
+      if (t === 'מקור') orig.source = String(ir.getResponse());
+    });
+  } catch (e) { console.warn('rerun orig: ' + e); }
+  return actionOnboard_({ rerun: true, track: row.track, name: row.name, email: row.email, phone: row.phone, n: ONB_DEFAULT_[row.track] || 6, mentor: orig.mentor, source: orig.source }, ctx);
 }
 
 // ---------- גיליון התשובות של טופס הקליטה: תמיד לפי הטופס, לא לפי ההגדרות (17/11/2026 – הגיליון הקודם נעלם) ----------

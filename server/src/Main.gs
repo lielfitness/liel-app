@@ -11,7 +11,7 @@
 
 // אילו תפקידים רשאים לכל פעולה. נאכף כאן, בשרת.
 const ACTIONS = {
-  me:           { roles: ['admin', 'leads'], fn: actionMe_ },
+  me:           { roles: ['admin', 'leads', 'trainer'], fn: actionMe_ },
   listLeads:    { roles: ['admin', 'leads'], fn: actionListLeads_ },
   updateLead:   { roles: ['admin', 'leads'], fn: actionUpdateLead_ },
   markAttempt:  { roles: ['admin', 'leads'], fn: actionMarkAttempt_ },
@@ -28,14 +28,14 @@ const ACTIONS = {
   pendingBooking: { roles: ['admin', 'leads'], fn: actionPendingBooking_ },
   cancelZoom:   { roles: ['admin', 'leads'], fn: actionCancelZoom_ },
   deleteLead:   { roles: ['admin'],          fn: actionDeleteLead_ },
-  undoCount:    { roles: ['admin', 'leads'], fn: actionUndoCount_ },
+  undoCount:    { roles: ['admin', 'leads', 'trainer'], fn: actionUndoCount_ },
   batch:        { roles: ['admin', 'leads'], fn: actionBatch_ },
   perfLog:      { roles: ['admin'], fn: actionPerfLog_ },
-  clientLog:    { roles: ['admin', 'leads'], fn: actionClientLog_ },   // שגיאות JS מהמכשיר (23/11/2026)
+  clientLog:    { roles: ['admin', 'leads', 'trainer'], fn: actionClientLog_ },   // שגיאות JS מהמכשיר (23/11/2026)
   notifications:  { roles: ['admin', 'leads'], fn: actionNotifications_ },
   notifRead:      { roles: ['admin', 'leads'], fn: actionNotifRead_ },
   notifSeen:      { roles: ['admin', 'leads'], fn: actionNotifSeen_ },
-  flushCaches:    { roles: ['admin', 'leads'], fn: actionFlushCaches_ },
+  flushCaches:    { roles: ['admin', 'leads', 'trainer'], fn: actionFlushCaches_ },
   notifSettings:  { roles: ['admin', 'leads'], fn: actionNotifSettings_ },
   pushRegister:   { roles: ['admin', 'leads'], fn: actionPushRegister_ },
   pushUnregister: { roles: ['admin', 'leads'], fn: actionPushUnregister_ },
@@ -75,6 +75,11 @@ const ACTIONS = {
   reminderSet:    { roles: ['admin'], fn: actionReminderSet_ },
   remCatSave:     { roles: ['admin'], fn: actionRemCatSave_ },
   remCatDelete:   { roles: ['admin'], fn: actionRemCatDelete_ },
+  // נדב (13/12/2026) – תפקיד trainer: רק הפעולות האלה. אף פעולה אחרת לא פתוחה לו (לידים, פיננסים, שי)
+  trainer:        { roles: ['admin', 'trainer'], fn: actionTrainer_ },
+  trainerVideo:   { roles: ['admin', 'trainer'], fn: actionTrainerVideo_ },
+  trainerLate:    { roles: ['admin', 'trainer'], fn: actionTrainerLate_ },
+  coachMentor:    { roles: ['admin'], fn: actionCoachMentor_ },
 };
 
 function doGet() {
@@ -118,12 +123,12 @@ function handle_(req) {
   const realRole = roleOf_(email, cfg);
   if (!realRole) throw apiError_('AUTH', 'אין הרשאה');
 
-  // "תצוגה כמו שי": אדמין בלבד יכול לבקש לפעול בתפקיד leads – ואז חלות עליו בדיוק ההגבלות שלה
+  // "תצוגה כמו שי" / "כמו נדב": אדמין בלבד יכול לבקש לפעול בתפקיד leads / trainer – ואז חלות עליו בדיוק ההגבלות שלהם
   let role = realRole;
   if (req.viewAs) {
     if (realRole !== 'admin') throw apiError_('FORBIDDEN', 'אין לך הרשאה לפעולה הזו');
-    if (req.viewAs !== 'leads') throw apiError_('BAD_REQUEST', 'תצוגה לא מוכרת');
-    role = 'leads';
+    if (req.viewAs !== 'leads' && req.viewAs !== 'trainer') throw apiError_('BAD_REQUEST', 'תצוגה לא מוכרת');
+    role = req.viewAs;
   }
 
   const a = ACTIONS[req.action];
@@ -174,7 +179,7 @@ function getConfig_() {
 
 function roleOf_(email, cfg) {
   const r = cfg.users[String(email || '').toLowerCase()];
-  return (r === 'admin' || r === 'leads') ? r : null;
+  return (r === 'admin' || r === 'leads' || r === 'trainer') ? r : null;
 }
 
 // ---------- מדידת זמני שמירה (לבדיקת מהירות) ----------

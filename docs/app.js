@@ -128,6 +128,8 @@
     return `<span class="pill" style="${statusStyle(key || String(s).trim())}">${esc(s)}</span>`;
   }
   function isAdmin() { return state.role === 'admin'; }
+  function isTrainer() { return state.role === 'trainer'; }   // נדב (13/12/2026)
+  function homeHash() { return isAdmin() ? '#/home' : isTrainer() ? '#/tpay' : '#/leads'; }
   /** הסטטוס המנורמל מהשרת (בלי רווחים מיותרים / כתיב שונה) */
   function sk(l) { return l.statusKey != null ? l.statusKey : String(l.status || '').trim(); }
 
@@ -433,6 +435,13 @@
       items.push({ h: '#/more', ico: '☰', t: 'עוד' });
       return items;
     }
+    if (isTrainer()) {
+      items.push({ h: '#/tpay', ico: '💰', t: 'התשלום שלי' });
+      items.push({ h: '#/tmeet', ico: '📅', t: 'הפגישות שלי' });
+      items.push({ h: '#/tcoach', ico: '🏋️', t: 'המאמנים שלי' });
+      items.push({ h: '#/tbonus', ico: '🎬', t: 'הבונוסים שלי' });
+      return items;
+    }
     items.push({ h: '#/leads', ico: '👥', t: 'לידים' });
     items.push({ h: '#/untreated', ico: '⏰', t: 'לא טופלו', badge: untreatedCount() });
     items.push({ h: '#/ghosting', ico: '👻', t: 'גוסטינג' });
@@ -455,7 +464,7 @@
   function tabOfPage(page) {
     const roots = tabRoots();
     if (roots['#/' + page]) return '#/' + page;
-    const m = isAdmin() ? { lead: '#/leads', untreated: '#/leads', ghosting: '#/leads', coach: '#/coaches', month: '#/more', onboard: '#/more', settings: '#/more', status: '#/more' }
+    const m = isAdmin() ? { lead: '#/leads', untreated: '#/leads', ghosting: '#/leads', coach: '#/coaches', month: '#/more', tpay: '#/more', onboard: '#/more', settings: '#/more', status: '#/more' }
       : { lead: '#/leads' };
     return m[page] || '';
   }
@@ -546,27 +555,26 @@
         <nav class="topnav">${desktopNavItems().map(tlink).join('')}</nav>
         <div class="nav-more" hidden><button type="button" class="nav-more-btn" aria-haspopup="true">☰ עוד ▾</button><div class="nav-more-menu" hidden></div></div>
         <span class="spacer"></span>
-        <a class="icon-btn bell" data-bell href="#/notifs" title="התראות" aria-label="התראות" style="text-decoration:none">🔔<span class="badge" ${state.unread ? '' : 'hidden'}>${state.unread}</span></a>
+        <a class="icon-btn bell" data-bell href="#/notifs" title="התראות" aria-label="התראות" style="text-decoration:none" ${isTrainer() ? 'hidden' : ''}>🔔<span class="badge" ${state.unread ? '' : 'hidden'}>${state.unread}</span></a>
         <a class="icon-btn" data-alerts href="#/zooms" title="זומים לשיוך" style="text-decoration:none" ${state.alertsCount ? '' : 'hidden'}>📅<span class="badge">${state.alertsCount}</span></a>
-        ${state.realRole === 'admin' && !state.viewAs ? `<button class="icon-btn" data-act="viewas-on" title="תצוגה כמו שי" style="font-size:14px">👁 כמו שי</button>` : ''}
-        <button class="icon-btn undo-btn" data-act="undo" aria-label="בטל פעולה אחרונה" title="בטל (פעולה אחרונה)" ${state.undoCount ? '' : 'disabled'}>↶</button>
-        <button class="icon-btn undo-btn" data-act="redo" aria-label="בצע שוב" title="בצע שוב (מחזיר פעולה שבוטלה)" ${state.redoCount ? '' : 'disabled'}>↷</button>
+        ${state.realRole === 'admin' && !state.viewAs ? `<button class="icon-btn" data-act="viewas-on" data-viewas="leads" title="תצוגה כמו שי" style="font-size:14px">👁 כמו שי</button><button class="icon-btn" data-act="viewas-on" data-viewas="trainer" title="תצוגה כמו נדב" style="font-size:14px">👁 כמו נדב</button>` : ''}
+        <button class="icon-btn undo-btn" data-act="undo" aria-label="בטל פעולה אחרונה" title="בטל (פעולה אחרונה)" ${state.undoCount ? '' : 'disabled'} ${isTrainer() ? 'hidden' : ''}>↶</button>
+        <button class="icon-btn undo-btn" data-act="redo" aria-label="בצע שוב" title="בצע שוב (מחזיר פעולה שבוטלה)" ${state.redoCount ? '' : 'disabled'} ${isTrainer() ? 'hidden' : ''}>↷</button>
         <button class="icon-btn" data-act="refresh" aria-label="רענון" title="רענון">🔄</button>
         <button class="icon-btn" data-act="logout" aria-label="יציאה" title="יציאה (${esc(state.email)})" style="font-size:14px">יציאה</button>
       </header>
-      ${state.viewAs ? `<div class="viewas-bar"><span>👁 תצוגה כמו שי - כך היא רואה את האפליקציה. שמירות נכתבות באמת לגיליון.</span><button class="btn small secondary" data-act="viewas-off">חזרה לתצוגה שלי</button></div>` : ''}
+      ${state.viewAs ? `<div class="viewas-bar"><span>👁 ${state.viewAs === 'trainer' ? 'תצוגה כמו נדב - כך הוא רואה' : 'תצוגה כמו שי - כך היא רואה'} את האפליקציה. שמירות נכתבות באמת לגיליון.</span><button class="btn small secondary" data-act="viewas-off">חזרה לתצוגה שלי</button></div>` : ''}
       <main>${content}</main>
       <nav class="bottomnav">${nav.map(link).join('')}</nav>`;
     $app.querySelector('[data-act="refresh"]').onclick = hardRefresh;
     $app.querySelector('[data-act="logout"]').onclick = () => { if (confirm('לצאת מהאפליקציה?')) logout(); };
     $app.querySelector('[data-act="undo"]').onclick = undoLast;
     $app.querySelector('[data-act="redo"]').onclick = redoLast;
-    const vOn = $app.querySelector('[data-act="viewas-on"]');
-    if (vOn) vOn.onclick = () => setViewAs('leads');
+    $app.querySelectorAll('[data-act="viewas-on"]').forEach((b) => { b.onclick = () => setViewAs(b.dataset.viewas || 'leads'); });
     const vOff = $app.querySelector('[data-act="viewas-off"]');
     if (vOff) vOff.onclick = () => setViewAs('');
     const back = $app.querySelector('[data-act="back"]');
-    if (back) back.onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/leads'));
+    if (back) back.onclick = () => (history.length > 1 ? history.back() : (location.hash = homeHash()));
     if (keepY != null) window.scrollTo(0, keepY);
     // חלק מהמסכים מציירים את התוכן רק אחרי המסגרת (למשל רשימת הלידים) – מנסים שוב כמה פעמים קצרות
     if (restoreY != null && restoreHash === location.hash) [0, 60, 200, 500, 1200].forEach((ms) => setTimeout(tryRestore, ms));
@@ -605,6 +613,7 @@
       { h: '#/finance', ico: '📊', t: 'פיננסים' },
       { h: '#/onboard', act: 'onboard', ico: '＋', t: 'קליטת מאמן' },
       { h: '#/month', ico: '💰', t: 'שכר שי' },
+      { h: '#/tpay', ico: '🧑‍🏫', t: 'שכר נדב' },
       { h: '#/zooms', ico: '📅', t: 'זומים לשיוך', badge: state.alertsCount },
       { h: '#/notifs', ico: '🔔', t: 'התראות', badge: state.unread },
       { h: '#/settings', ico: '⚙️', t: 'הגדרות' },
@@ -742,6 +751,7 @@
   }
 
   async function refreshAlerts() {
+    if (isTrainer()) return;
     try {
       const d = await api('zoomAlerts');
       const n = d.alerts.length;
@@ -1333,6 +1343,7 @@
     return hardRefreshing;
   }
   function softRefresh() {
+    if (isTrainer()) { if (!isEditing()) route(); return; }
     const page = location.hash.replace(/^#\/?/, '').split('/')[0];
     if (!['leads', 'lead', 'untreated'].includes(page) && !isEditing()) route();   // מסכים אחרים: מוצגים מהזיכרון ומתעדכנים
     leadsFetchedAt = 0;
@@ -1831,6 +1842,7 @@
 
   /** טוען ברקע את הנתונים של כל המסכים, כדי שכל מעבר בין לשוניות יוצג מיד מהזיכרון. */
   function prefetchAll(onlyDerived) {
+    if (isTrainer()) return prefetchOne('trainer', 'trainer');
     const jobs = [];
     if (!onlyDerived) {
       jobs.push(refreshLeads(false).catch(() => {}));
@@ -1838,7 +1850,7 @@
       jobs.push(prefetchOne('zooms', 'zoomAlerts'));
     }
     if (isAdmin()) jobs.push(prefetchOne('home', 'home'));
-    if (isAdmin() && !state.viewAs) { jobs.push(prefetchOne('coaches', 'coaches')); jobs.push(prefetchOne('finance', 'finance')); }
+    if (isAdmin() && !state.viewAs) { jobs.push(prefetchOne('coaches', 'coaches')); jobs.push(prefetchOne('finance', 'finance')); jobs.push(prefetchOne('trainer', 'trainer')); }
     jobs.push(prefetchOne('month:' + monthKeyNow(0), 'month', { month: monthKeyNow(0) }));
     if (!onlyDerived) jobs.push(prefetchOne('month:' + monthKeyNow(-1), 'month', { month: monthKeyNow(-1) }));
     return Promise.all(jobs);
@@ -2533,7 +2545,7 @@
       ${late.length ? `<div class="mlist">${late.map((m) => `
         <div class="card mrow ${m.mark ? '' : 'late-open'}" data-late="${esc(m.id)}">
           <div class="grow">
-            <a href="#/coach/${encodeURIComponent(m.coach)}"><b>${esc(m.coach)}</b></a>
+            <a href="#/coach/${encodeURIComponent(m.coach)}"><b>${esc(m.coach)}</b></a>${m.mentor ? ' <span class="pill mentor-pill">נדב</span>' : ''}
             <div class="muted small">${esc(m.date)} ${esc(m.time)}${m.hoursBefore != null ? ` · בוטלה ~${m.hoursBefore} שעות לפני` : ''}</div>
             <div class="small">${m.mark ? '⏳ יחויב בהורדה הבאה' : 'לא חויב'}</div>
           </div>
@@ -2546,7 +2558,7 @@
       </div>
       <div class="mlist">${list.length ? list.map((c) => `
         <a class="card mrow coach-row ${leftCls(c)}" href="#/coach/${encodeURIComponent(c.name)}">
-          <div class="grow"><b>${esc(c.name)}</b></div>
+          <div class="grow"><b>${esc(c.name)}</b>${c.mentor ? ' <span class="pill mentor-pill">נדב</span>' : ''}</div>
           <span class="left-pill">${c.left == null ? '—' : c.left <= 0 ? 'הסתיימה' : c.left} <span class="muted">/ ${c.pkg == null ? '—' : c.pkg}</span></span>
           <button class="icon-btn" data-cdel="${esc(c.name)}" aria-label="מחיקה" title="מחיקה מרשימת המאמנים">✕</button>
         </a>`).join('') : '<div class="card muted">אין מאמנים בסינון הזה</div>'}</div>
@@ -2698,6 +2710,10 @@
           ${wa ? `<a class="btn green" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 ווטסאפ</a>` : ''}
           ${!tel ? '<div class="muted small">לא נמצא טלפון (לפי המייל בגיליון הלידים)</div>' : ''}
         </div>
+        <div class="row mentor-row" style="align-items:center;gap:8px;margin-top:10px">
+          <span class="small">מלווה:</span>
+          <div class="seg" style="flex:0 0 auto"><button type="button" class="chip ${c.mentor ? '' : 'on'}" data-mentor="">ליאל</button><button type="button" class="chip ${c.mentor ? 'on' : ''}" data-mentor="נדב">נדב</button></div>
+        </div>
         <div class="row renew-row">
           <label for="rn" class="small">חידוש חבילה ל-</label>
           <input id="rn" type="number" min="1" max="100" inputmode="numeric" value="${esc(renewDefault(d, c))}" placeholder="מספר" style="width:72px">
@@ -2716,6 +2732,7 @@
         </div>`).join('')}</div>` : '<div class="card muted">אין פגישות ב"יומן פגישות"</div>'}`, { back: true });
     $app.querySelectorAll('[data-uncharge]').forEach((b) => { b.onclick = () => unchargeLate(c, history.find((m) => m.id === b.dataset.uncharge)); });
     $app.querySelector('[data-act="coach-edit"]').onclick = () => openCoachEdit(d, c);
+    $app.querySelectorAll('[data-mentor]').forEach((b) => { b.onclick = () => setMentor(c, b.dataset.mentor); });
     $app.querySelector('[data-act="renew"]').onclick = () => renewCoach(c);
     $app.querySelector('[data-act="minus-one"]').onclick = () => minusOne(c);
   }
@@ -3767,16 +3784,26 @@
     const sh = openSheet(`
       <div class="row"><b class="grow">קליטת מאמן חדש</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       ${fromLead ? '<div class="notice info small">תוצאת הזום סומנה "נסגר" ✓ - לקלוט אותו כמאמן?</div>' : ''}
+      <div class="field"><label>מלווה</label>
+        <div class="seg"><button type="button" class="chip on" data-ob-mentor="ליאל">ליאל</button><button type="button" class="chip" data-ob-mentor="נדב">נדב</button></div></div>
       <div class="field"><label>מסלול</label>
         <div class="seg"><button type="button" class="chip ${fromLead ? '' : 'on'}" data-track="פרימיום">פרימיום</button><button type="button" class="chip" data-track="בייסיק">בייסיק</button></div></div>
       <div class="field"><label for="ob-name">שם מלא</label><input id="ob-name" autocomplete="off" value="${esc(pre.name || '')}"></div>
       <div class="field"><label for="ob-email">מייל</label><input id="ob-email" type="email" inputmode="email" class="ltr-input" autocomplete="off" value="${esc(pre.email || '')}"></div>
       <div class="field"><label for="ob-phone">טלפון</label><input id="ob-phone" type="tel" inputmode="tel" class="ltr-input" autocomplete="off" value="${esc(pre.phone || '')}"></div>
       <div class="field"><label for="ob-n">פגישות בחבילה</label><input id="ob-n" type="number" min="1" max="50" step="1" inputmode="numeric" value="${fromLead ? '' : 12}" placeholder="${fromLead ? 'בחרו מסלול' : ''}" style="width:110px"></div>
+      <div class="field"><label>מקור</label>
+        <div class="seg"><button type="button" class="chip on" data-ob-source="ליד שלי">ליד שלי</button><button type="button" class="chip" data-ob-source="הפנייה נדב">הפנייה נדב</button></div></div>
       <div class="notice small" id="ob-warn" hidden></div>
       <div class="row"><button class="btn grow" data-save>המשך</button>${fromLead ? '<button class="btn ghost" data-x>לא עכשיו</button>' : ''}</div>`);
     const $ = (q) => sh.el.querySelector(q);
     let track = fromLead ? '' : 'פרימיום';
+    let mentor = 'ליאל', source = 'ליד שלי';
+    const segPick = (attr, set) => sh.el.querySelectorAll('[' + attr + ']').forEach((b) => {
+      b.onclick = () => { set(b.getAttribute(attr)); sh.el.querySelectorAll('[' + attr + ']').forEach((x) => x.classList.toggle('on', x === b)); };
+    });
+    segPick('data-ob-mentor', (v) => { mentor = v; });
+    segPick('data-ob-source', (v) => { source = v; });
     // מאמן קיים (לפי המייל בתפעול) – מציגים כבר עכשיו, לפני השליחה
     const showExisting = () => {
       const c = coachByEmail($('#ob-email').value.trim().toLowerCase());
@@ -3796,7 +3823,7 @@
     });
     if (!fromLead) setTimeout(() => $('#ob-name').focus(), 50);
     $('[data-save]').onclick = () => {
-      const f = { track, name: $('#ob-name').value.trim(), email: $('#ob-email').value.trim().toLowerCase(), phone: $('#ob-phone').value.trim(), n: Number($('#ob-n').value) };
+      const f = { track, name: $('#ob-name').value.trim(), email: $('#ob-email').value.trim().toLowerCase(), phone: $('#ob-phone').value.trim(), n: Number($('#ob-n').value), mentor, source };
       const warn = $('#ob-warn');
       const bad = (m) => { warn.hidden = false; warn.textContent = m; };
       const d = f.phone.replace(/\D/g, ''); const local = d.indexOf('972') === 0 ? '0' + d.slice(3) : d;
@@ -3810,6 +3837,8 @@
       sh.close();
       confirmSheet('אישור קליטה', `<div>לקלוט את <b>${esc(f.name)}</b> - ${esc(f.track)} - <b>${f.n}</b> פגישות?</div>
         <div class="muted small ltr-text">${esc(f.email)} · ${esc(f.phone)}</div>
+        ${f.mentor === 'נדב' ? '<div class="small">מלווה: <b>נדב</b> - קובץ הלימוד ישותף עם נדב בעריכה</div>' : ''}
+        ${f.source === 'הפנייה נדב' ? '<div class="small">מקור: <b>הפנייה נדב</b> - ₪500 לנדב בחודש הזה</div>' : ''}
         <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ההודעה בווטסאפ - רק כשתלחץ.</div>`,
       'לקלוט', () => submitOnboard(f));
     };
@@ -4003,10 +4032,152 @@
     // "לידים שלא טופלו" ו"גוסטינג" – כפתורים בתוך מסך הלידים (לא כאן)
     shell('עוד', `<div class="mlist">
       <a class="card mrow more-row" href="#/month"><span class="ico">💰</span><div class="grow"><b>שכר שי</b></div></a>
+      <a class="card mrow more-row" href="#/tpay"><span class="ico">🧑‍🏫</span><div class="grow"><b>שכר נדב</b></div></a>
       <a class="card mrow more-row" href="#/zooms"><span class="ico">📅</span><div class="grow"><b>זומים לשיוך</b></div>${state.alertsCount ? `<span class="badge">${state.alertsCount}</span>` : ''}</a>
       <a class="card mrow more-row" href="#/notifs"><span class="ico">🔔</span><div class="grow"><b>התראות</b></div>${state.unread ? `<span class="badge">${state.unread}</span>` : ''}</a>
       <a class="card mrow more-row" href="#/settings"><span class="ico">⚙️</span><div class="grow"><b>הגדרות</b></div></a>
     </div>`);
+  }
+
+  // ---------- מלווה למאמן (ליאל / נדב) – כרטיס המאמן (13/12/2026) ----------
+  function setMentor(c, mentor) {
+    if ((c.mentor || '') === mentor) return;
+    const go = () => api('coachMentor', { name: c.name, mentor }).then(() => {
+      patchStore('coaches', (d) => { const x = (d.coaches || []).find((y) => y.name === c.name); if (x) x.mentor = mentor; });
+      redrawStage2(); toast('✓ מלווה: ' + (mentor || 'ליאל'));
+      refreshStage2('coaches'); tReload();
+    }).catch((e) => toast('לא נשמר: ' + e.message, true));
+    confirmSheet('שינוי מלווה', mentor ? `<div>להעביר את <b>${esc(c.name)}</b> לליווי של נדב?</div>
+      <div class="muted small">מעכשיו פגישות של ${esc(c.name)} מהיומן של נדב יורדות מהחבילה ונכנסות לתשלום של נדב, ונדב יראה אותו ב"המאמנים שלי".</div>
+      <div class="notice small" style="margin-top:8px">את קובץ הלימוד צריך לשתף עם נדב ידנית: לפתוח את הקובץ "ליווי מקצועי - ${esc(c.name)}" ← שיתוף ← להוסיף את המייל של נדב ← הרשאה "עריכה" ← שליחה. הבעלות נשארת אצלך.</div>`
+      : `<div>להחזיר את <b>${esc(c.name)}</b> לליווי שלך?</div><div class="muted small">פגישות שכבר נספרו לנדב נשארות בתשלום שלו.</div>`, 'לשנות', go);
+  }
+
+  // ---------- הסקשן של נדב (13/12/2026) ----------
+  // 4 מסכים, נתונים מפעולה אחת בשרת (trainer). ליאל רואה את "שכר נדב" (tpay) ואת השאר ב"👁 כמו נדב".
+  let tMonth = '';
+  const T_TITLES = { tpay: 'התשלום שלי', tmeet: 'הפגישות שלי', tcoach: 'המאמנים שלי', tbonus: 'הבונוסים שלי' };
+  function tTitle(page) { return page === 'tpay' && !isTrainer() ? 'שכר נדב' : T_TITLES[page]; }
+  async function viewTrainer(page, fresh) {
+    const title = tTitle(page), seq = navSeq;
+    const cached = store.get('trainer');
+    if (cached) renderTrainer(page, cached); else loading(title);
+    try {
+      const d = await api('trainer', fresh ? { fresh: true } : {});
+      store.set('trainer', d);
+      if (seq !== navSeq || isEditing()) return;
+      renderTrainer(page, d);
+    } catch (e) { if (seq === navSeq && e.code !== 'AUTH' && !cached) errorView(title, e); }
+  }
+  function renderTrainer(page, d) { ({ tpay: renderTPay, tmeet: renderTMeet, tcoach: renderTCoach, tbonus: renderTBonus })[page](d); }
+  function tReload() { const page = location.hash.replace(/^#\/?/, '').split('/')[0]; if (T_TITLES[page]) viewTrainer(page, true); else api('trainer', { fresh: true }).then((d) => store.set('trainer', d)).catch(() => {}); }
+
+  function renderTPay(d) {
+    const months = d.months || [];
+    if (!months.some((m) => m.key === tMonth)) tMonth = d.nowKey;
+    const i = months.findIndex((m) => m.key === tMonth), m = months[i], r = d.rates;
+    const line = (lbl, n, rate) => `<div class="tpay-row"><span class="grow">${lbl}</span><span class="muted small">${n} × ${ils(rate)}</span><b>${ils(n * rate)}</b></div>`;
+    shell(tTitle('tpay'), `
+      <div class="card">
+        <div class="row" style="align-items:center;margin-bottom:6px">
+          <button class="icon-btn" data-mon="1" ${i < months.length - 1 ? '' : 'disabled'} aria-label="חודש קודם" title="חודש קודם">→</button>
+          <b class="grow" style="text-align:center">${esc(m.label)}${m.key === d.nowKey ? ' · החודש' : ''}</b>
+          <button class="icon-btn" data-mon="-1" ${i > 0 ? '' : 'disabled'} aria-label="חודש הבא" title="חודש הבא">←</button>
+        </div>
+        ${line('פגישות שחויבו', m.meetings, r.meeting)}
+        ${line('סרטוני עדות', m.videos, r.video)}
+        ${line('הפניות שנקלטו', m.referrals, r.referral)}
+        <div class="tpay-row total"><span class="grow">סה״כ</span><b>${ils(m.total)}</b></div>
+      </div>
+      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(r.referral)}.</div>`}`, { back: !isTrainer() });
+    $app.querySelectorAll('[data-mon]').forEach((b) => { b.onclick = () => { const j = i + Number(b.dataset.mon); if (months[j]) { tMonth = months[j].key; renderTPay(d); } }; });
+  }
+
+  function renderTMeet(d) {
+    const list = d.meetings || [];
+    const open = list.filter((m) => m.open), rest = list.filter((m) => !m.open);
+    const row = (m) => `
+      <div class="card mrow ${m.open ? 'late-open' : ''}" data-tm="${esc(m.id)}">
+        <div class="grow">
+          <b>${esc(m.coach)}</b> <span class="muted small">${esc(m.date)} ${esc(m.time)}</span>
+          ${m.num ? `<div class="small">פגישה ${m.num} מתוך ${m.total}${m.topic ? ' · ' + esc(m.topic) : ''}</div>` : ''}
+          <div class="small ${m.open ? '' : 'muted'}">${esc(m.state)}</div>
+        </div>
+        ${m.paid ? `<span class="pill">${ils(d.rates.meeting)}</span>` : ''}
+        ${m.open ? '<button class="btn small danger" data-tdo="charge">חויבה</button><button class="btn small ghost" data-tdo="nocharge">לא חויבה</button>' : ''}
+        ${m.mark && !m.paid ? '<button class="btn small ghost" data-tdo="uncharge">לבטל סימון</button>' : ''}
+        ${m.cleared ? '<button class="btn small ghost" data-tdo="undoNocharge">לבטל "לא חויבה"</button>' : ''}
+      </div>`;
+    shell('הפגישות שלי', `
+      <div class="muted small" style="margin-bottom:10px">הפגישות מהיומן "ליווי - ליאל פיטנס" נכנסות כאן בהורדת הפגישות (כל שישי ב-10:00). בתשלום - רק פגישות שחויבו.</div>
+      ${open.length ? `<div class="section-title">ביטולים מאוחרים שמחכים להחלטה שלך (${open.length})</div><div class="mlist">${open.map(row).join('')}</div>` : ''}
+      ${open.length ? (rest.length ? `<div class="section-title">שאר הפגישות (${rest.length})</div>` : '') : `<div class="section-title">הפגישות שלי (${rest.length})</div>`}
+      ${rest.length ? `<div class="mlist">${rest.map(row).join('')}</div>` : (open.length ? '' : '<div class="card empty-card">📅 עוד אין פגישות. כשתתחיל ללוות מאמנים, הפגישות שלך יופיעו כאן.</div>')}`);
+    $app.querySelectorAll('[data-tm]').forEach((el) => {
+      const m = list.find((x) => x.id === el.dataset.tm);
+      el.querySelectorAll('[data-tdo]').forEach((b) => { b.onclick = () => trainerLate(m, b.dataset.tdo, d); });
+    });
+  }
+  function trainerLate(m, what, d) {
+    const run = () => api('trainerLate', { id: m.id, do: what }).then(() => {
+      toast({ charge: '✓ סומנה כחויבה - תרד מהחבילה בהורדה הבאה', uncharge: '✓ הסימון בוטל', nocharge: '✓ סומנה: לא חויבה', undoNocharge: '✓ בוטל' }[what]);
+      tReload();
+    }).catch((e) => toast('לא נשמר: ' + e.message, true));
+    if (what === 'charge') return confirmSheet('ביטול מאוחר - חויבה', `<div><b>${esc(m.coach)}</b> · ${esc(m.date)} ${esc(m.time)}</div>
+      <div class="muted small">הפגישה תרד מהחבילה של ${esc(m.coach)} בהורדת הפגישות הבאה, ותיכנס לתשלום שלך (${ils(d.rates.meeting)}).</div>`, 'חויבה', run);
+    run();
+  }
+
+  function renderTCoach(d) {
+    const list = d.coaches || [];
+    shell('המאמנים שלי', list.length ? `<div class="mlist">${list.map((c) => {
+      const tel = telHref(c.phone), wa = waNumber(c.phone);
+      return `<div class="card">
+        <div class="row" style="align-items:center"><b class="grow">${esc(c.name)}</b><span class="pill">${esc(c.track)}</span></div>
+        <div class="small" style="margin-top:6px">פגישה ${c.done} מתוך ${c.total}</div>
+        <div class="tprog"><span style="width:${Math.round(c.done / c.total * 100)}%"></span></div>
+        <div class="small">${c.done >= c.total ? '✓ סיים את תכנית הלימוד' : 'הנושא הבא: <b>' + esc(c.next || 'פגישה ' + (c.done + 1)) + '</b>'}</div>
+        <div class="quick" style="margin-top:10px">
+          ${c.fileUrl ? `<a class="btn secondary" href="${esc(c.fileUrl)}" target="_blank" rel="noopener">📄 קובץ הלימוד</a>` : ''}
+          ${wa ? `<a class="btn green" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 ווטסאפ</a>` : ''}
+          ${tel ? `<a class="btn" href="${esc(tel)}">📞 חיוג</a>` : ''}
+          ${!tel ? '<div class="muted small">לא נמצא טלפון</div>' : ''}
+        </div>
+      </div>`; }).join('')}</div>` : '<div class="card empty-card">🏋️ עוד אין לך מאמנים בליווי. כשליאל ישייך אליך מאמן, הוא יופיע כאן עם ההתקדמות שלו בתכנית הלימוד.</div>');
+  }
+
+  function renderTBonus(d) {
+    const vids = d.videos || [], refs = d.referrals || [], r = d.rates;
+    shell('הבונוסים שלי', `
+      <div class="section-title">סרטוני עדות · ${ils(r.video)} לסרטון</div>
+      <button class="btn" data-act="t-video" style="width:100%;margin-bottom:10px">🎬 הבאתי סרטון עדות</button>
+      ${vids.length ? `<div class="mlist">${vids.map((v) => `
+        <div class="card mrow ${v.cancelled ? 'decided' : ''}">
+          <div class="grow"><b>${esc(v.date)}</b>${v.coach ? ' · ' + esc(v.coach) : ''}<div class="small muted">${v.cancelled ? 'בוטל' : ils(r.video)}</div></div>
+          ${v.canUndo ? `<button class="btn small ghost" data-vundo="${esc(v.id)}">ביטול</button>` : ''}
+        </div>`).join('')}</div>` : '<div class="card muted small">עוד לא סימנת סרטונים. כל סרטון שתסמן נכנס מיד לתשלום של החודש.</div>'}
+      <div class="section-title">הפניות · ${ils(r.referral)} למאמן שנקלט</div>
+      ${refs.length ? `<div class="mlist">${refs.map((x) => `
+        <div class="card mrow"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">נקלט ב-${esc(x.date)}</div></div><span class="pill">${ils(r.referral)}</span></div>`).join('')}</div>`
+        : '<div class="card muted small">עוד אין הפניות. מאמן שנקלט עם "מקור: הפנייה נדב" יופיע כאן, ו-' + ils(r.referral) + ' ייכנסו לחודש הקליטה.</div>'}`);
+    $app.querySelector('[data-act="t-video"]').onclick = () => {
+      const names = d.coachNames || [];
+      const sh = openSheet(`
+        <div class="row"><b class="grow">סרטון עדות</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+        <div class="field"><label for="tv-coach">של איזה מאמן? (לא חובה)</label>
+          <select id="tv-coach"><option value="">—</option>${names.map((n) => `<option>${esc(n)}</option>`).join('')}</select></div>
+        <div class="muted small">${ils(r.video)} נכנסים מיד לתשלום של החודש. אפשר לבטל עד סוף החודש.</div>
+        <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>הוספה</button><button class="btn ghost" data-x>ביטול</button></div>`);
+      sh.el.querySelector('[data-ok]').onclick = (ev) => {
+        ev.currentTarget.disabled = true;
+        api('trainerVideo', { coach: sh.el.querySelector('#tv-coach').value }).then(() => { sh.close(); toast('✓ נוסף סרטון עדות'); tReload(); })
+          .catch((e) => { sh.close(); toast('לא נשמר: ' + e.message, true); });
+      };
+    };
+    $app.querySelectorAll('[data-vundo]').forEach((b) => {
+      b.onclick = () => confirmSheet('ביטול סרטון', '<div>לבטל את הסרטון? ' + ils(r.video) + ' יורדים מהתשלום של החודש.</div>', 'לבטל', () =>
+        api('trainerVideo', { undo: b.dataset.vundo }).then(() => { toast('✓ בוטל'); tReload(); }).catch((e) => toast('לא בוטל: ' + e.message, true)));
+    });
   }
 
   // ---------- מסך נסתר: בדיקות מערכת ----------
@@ -4111,6 +4282,7 @@
   }
   let notifsFetch = null;
   function refreshNotifs() {
+    if (isTrainer()) return Promise.resolve();
     if (notifsFetch || !state.session) return notifsFetch;
     notifsFetch = api('notifications').then((d) => {
       const before = JSON.stringify(store.get('notifs'));
@@ -4341,7 +4513,7 @@
 
   /** פעם ביום: מוודא שהמזהה של הטלפון עדיין בתוקף (גוגל מחליפה אותו מדי פעם) */
   function refreshPushToken() {
-    if (pushState() !== 'on' || state.viewAs) return;
+    if (pushState() !== 'on' || state.viewAs || isTrainer()) return;
     if (Date.now() - Number(LS.get('lf_push_checked') || 0) < 864e5) return;
     fcmToken().then((token) => {
       LS.set('lf_push_checked', String(Date.now()));
@@ -4367,6 +4539,8 @@
     tabTrack();
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const page = parts[0];
+    // נדב: רק 4 המסכים שלו
+    if (isTrainer()) return ['tpay', 'tmeet', 'tcoach', 'tbonus'].includes(page) ? viewTrainer(page) : location.replace('#/tpay');
     if (page === 'home' && isAdmin()) return viewHome();
     if (page === 'leads') return viewLeads();
     if (page === 'lead' && parts[1]) return viewLead(decodeURIComponent(parts[1]));
@@ -4385,10 +4559,11 @@
         return viewFinance();
       }
       if (page === 'more') return viewMore();
+      if (page === 'tpay') return viewTrainer('tpay');   // שכר נדב
       if (page === 'onboard') return viewOnboard();
       if (page === 'onb') { refreshNotifs(); return viewNotifs(); }   // לחיצה על Push של קליטה → האפליקציה נפתחת והפופ-אפ קופץ
     }
-    location.replace(isAdmin() ? '#/home' : '#/leads');
+    location.replace(homeHash());
   }
 
   function applyMe(me) {
@@ -4421,7 +4596,7 @@
       }
     }
     window.onhashchange = route;
-    if (!location.hash || location.hash === '#/' ) location.replace(isAdmin() ? '#/home' : '#/leads');
+    if (!location.hash || location.hash === '#/' ) location.replace(homeHash());
     const openedFrom = new URLSearchParams(location.search).get('n');
     if (openedFrom) history.replaceState(null, '', location.pathname + location.hash);
     route();

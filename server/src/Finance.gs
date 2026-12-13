@@ -48,18 +48,20 @@ function coachesData_(fresh) {
   const ss = finSs_();
   const cs = finTab_(ss, 'coaches');
   const coaches = [];
-  if (cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 4).getValues().forEach(function (r, i) {
+  // עמודה G "מלווה" (ריק = ליאל) – 13/12/2026. עמודה E (סכום) לא נשמרת כאן.
+  if (cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 7).getValues().forEach(function (r, i) {
     if (!String(r[0]).trim()) return;
-    coaches.push({ row: i + 2, name: String(r[0]).trim(), email: String(r[1] || '').trim(), pkg: r[2] === '' ? null : Number(r[2]), left: r[3] === '' ? null : Number(r[3]) });
+    coaches.push({ row: i + 2, name: String(r[0]).trim(), email: String(r[1] || '').trim(), pkg: r[2] === '' ? null : Number(r[2]), left: r[3] === '' ? null : Number(r[3]),
+      mentor: String(r[6] || '').trim() === 'נדב' ? 'נדב' : '' });
   });
   const log = finTab_(ss, 'log');
   const meetings = [];
-  if (log.getLastRow() > 1) log.getRange(2, 1, log.getLastRow() - 1, 11).getValues().forEach(function (r) {
+  if (log.getLastRow() > 1) log.getRange(2, 1, log.getLastRow() - 1, 12).getValues().forEach(function (r) {
     if (!r[0] && !r[9]) return;
     const start = r[0] instanceof Date ? r[0] : null;
     meetings.push({ id: String(r[9] || ''), at: start ? start.getTime() : 0, date: fmtDay_(r[0]), time: r[1] instanceof Date ? Utilities.formatDate(r[1], TZ_, 'HH:mm') : String(r[1] || ''),
       calName: String(r[2] || ''), email: String(r[3] || '').toLowerCase(), coach: String(r[4] || ''), status: String(r[5] || ''),
-      charged: String(r[6] || ''), mark: r[10] === true, left: r[8] === '' ? null : r[8] });
+      charged: String(r[6] || ''), mark: r[10] === true, left: r[8] === '' ? null : r[8], mentor: String(r[11] || '') === 'נדב' ? 'נדב' : '' });
   });
   // מתי הפגישה נראתה לאחרונה ביומן (צילום שעתי) – כדי לדעת כמה זמן לפני היא בוטלה
   const snap = finTab_(ss, 'snap');
@@ -93,7 +95,7 @@ function actionCoaches_(req, ctx) {
   } catch (e) { /* */ }
   return {
     coaches: d.coaches,
-    meetings: d.meetings.map(function (m) { return { id: m.id, at: m.at, date: m.date, time: m.time, email: m.email, coach: m.coach, status: m.status, charged: m.charged, mark: m.mark, left: m.left }; }),
+    meetings: d.meetings.map(function (m) { return { id: m.id, at: m.at, date: m.date, time: m.time, email: m.email, coach: m.coach, status: m.status, charged: m.charged, mark: m.mark, left: m.left, mentor: m.mentor }; }),
     late: d.late.filter(function (m) { return !cleared[m.id] && m.charged === 'לא'; }),
     phones: phones,
     online: onlineEnsure_(),
@@ -235,6 +237,25 @@ function actionCoach_(req, ctx) {
     if (l) phone = l.phone;
   } catch (e) { /* */ }
   return { coach: c, history: history, phone: phone };
+}
+
+// ---------- מלווה (ליאל / נדב) – עמודה G בתפעול (13/12/2026) ----------
+function actionCoachMentor_(req, ctx) {
+  const name = String(req.name || '').trim();
+  const mentor = req.mentor === 'נדב' ? 'נדב' : '';
+  if (!name) throw apiError_('BAD_REQUEST', 'חסר שם');
+  finLock_(function () {
+    const sh = finTab_(finSs_(), 'coaches');
+    const n = sh.getLastRow() - 1;
+    const names = n > 0 ? sh.getRange(2, 1, n, 1).getValues() : [];
+    let row = 0;
+    for (let i = 0; i < names.length; i++) if (String(names[i][0]).trim() === name) { row = i + 2; break; }
+    if (!row) throw apiError_('NOT_FOUND', 'המאמן לא נמצא בתפעול');
+    if (!sh.getRange(1, 7).getValue()) sh.getRange(1, 7).setValue('מלווה');
+    sh.getRange(row, 7).setValue(mentor);
+  });
+  CacheService.getScriptCache().removeAll(['coach_v1', TRAINER_CACHE_]);
+  return { ok: true, mentor: mentor };
 }
 
 // ---------- פעולות שעוברות דרך סקריפט הפגישות ----------
