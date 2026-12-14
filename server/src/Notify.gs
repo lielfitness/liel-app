@@ -22,13 +22,17 @@ const NOTIF_TYPES_ = {
   zoom_cancelled: { label: 'זום בוטל', icon: '❌', roles: ['admin'] },
   zoom_moved:     { label: 'זום הוזז', icon: '🔁', roles: ['admin'] },
   late_cancel:    { label: 'ביטול מאוחר',             icon: '⚠️', roles: ['admin'] },
-  debt_new:       { label: 'חיוב נכשל / הוראת קבע',   icon: '💳', roles: ['admin'], quiet: true },
-  coach_ending:   { label: 'ליווי מסתיים',            icon: '🏁', roles: ['admin'], quiet: true },
-  fin_summary:    { label: 'הסיכום הפיננסי השבועי',   icon: '📊', roles: ['admin'], quiet: true },
-  meetings_run:   { label: 'הורדת פגישות (דוח)',      icon: '📋', roles: ['admin'], quiet: true },
+  // בלי שעות שקט (ליאל, 14/12/2026): כל ההתראות יוצאות מיד, 24 שעות ביממה. (המנגנון נשאר בקוד – אף סוג לא מסומן quiet)
+  debt_new:       { label: 'חיוב נכשל / הוראת קבע',   icon: '💳', roles: ['admin'] },
+  coach_ending:   { label: 'ליווי מסתיים',            icon: '🏁', roles: ['admin'] },
+  fin_summary:    { label: 'הסיכום הפיננסי השבועי',   icon: '📊', roles: ['admin'] },
+  meetings_run:   { label: 'הורדת פגישות (דוח)',      icon: '📋', roles: ['admin'] },
   reminder:       { label: 'תזכורות',                 icon: '⏰', roles: ['admin'] },
   onboard:        { label: 'קליטת מאמן',              icon: '✅', roles: ['admin'] },
   system:         { label: 'מערכת',    icon: 'ℹ️', roles: ['admin'] },   // לסקריפטים האחרים (בהמשך)
+  // נדב (ליאל, 14/12/2026): רק שני הסוגים האלה מגיעים אליו, ורק אליו (תפקיד trainer). אף סוג אחר לא פתוח ל-trainer.
+  trainer_late:   { label: 'ביטול מאוחר של מאמן שלך', icon: '⚠️', roles: ['trainer'] },
+  trainer_coach:  { label: 'מאמן חדש שויך אליך',      icon: '🤝', roles: ['trainer'] },
 };
 const SYS_TABS_ = {
   notif:    { name: 'התראות',  head: ['מזהה', 'זמן', 'זמן (טקסט)', 'משתמש', 'סוג', 'כותרת', 'פרטים', 'קישור', 'נקרא'] },
@@ -656,6 +660,11 @@ function externalNotify_(req) {
       return { ok: true, notified: n };
     }
     n = notify_(req.type, { title: String(req.title || '').slice(0, 120), text: String(req.text || '').slice(0, 300), link: String(req.link || '').slice(0, 200) });
+    // ביטול מאוחר של מאמן של נדב (עמודה L "מלווה") – גם לנדב, למסך "הפגישות שלי" (14/12/2026). אותה הגנה מכפילויות.
+    if (req.type === 'late_cancel' && req.mentor === 'נדב') {
+      n += notify_('trainer_late', { title: String(req.title || '').slice(0, 120),
+        text: String(req.text || '').replace(/ · לא חויב.*$/, '').slice(0, 250) + ' · לא חויב - אפשר לחייב ב"הפגישות שלי"', link: '#/tmeet' });
+    }
     return { ok: true, notified: n };
   }
   if (req.type === 'lead_new') {
@@ -874,6 +883,7 @@ function onbPing_(req) {
   // 5. הכתיבות לגיליונות – אחרי ה-Push: שורה בפעמון (בלי Push נוסף) ומדידת הזמנים
   tt = Date.now();
   notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(rid) }, { noPush: true, noQuiet: true, replaceLink: true });
+  onbTrainerNotify_(r);
   ph.writes = Date.now() - tt;
   const sec = function (k) { return k + ' ' + Math.round((ph[k] || 0) / 100) / 10 + 'ש׳'; };
   onbTiming_(rid, { sent: sent, ping: t, push: pushAt, name: it.pop.name, via: 'קריאה מהטופס',

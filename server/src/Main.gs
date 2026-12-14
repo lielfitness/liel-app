@@ -37,9 +37,10 @@ const ACTIONS = {
   notifSeen:      { roles: ['admin', 'leads'], fn: actionNotifSeen_ },
   flushCaches:    { roles: ['admin', 'leads', 'trainer'], fn: actionFlushCaches_ },
   notifSettings:  { roles: ['admin', 'leads'], fn: actionNotifSettings_ },
-  pushRegister:   { roles: ['admin', 'leads'], fn: actionPushRegister_ },
-  pushUnregister: { roles: ['admin', 'leads'], fn: actionPushUnregister_ },
-  pushTest:       { roles: ['admin', 'leads'], fn: actionPushTest_ },
+  // trainer (נדב, 14/12/2026): רק רישום/הסרה/בדיקה של הטלפון שלו – כדי לקבל את שתי ההתראות שלו. הפעמון והגדרות ההתראות סגורים בפניו.
+  pushRegister:   { roles: ['admin', 'leads', 'trainer'], fn: actionPushRegister_ },
+  pushUnregister: { roles: ['admin', 'leads', 'trainer'], fn: actionPushUnregister_ },
+  pushTest:       { roles: ['admin', 'leads', 'trainer'], fn: actionPushTest_ },
   notifyTest:     { roles: ['admin'], fn: actionNotifyTest_ },
   // שלב 2 – ליאל בלבד
   coaches:        { roles: ['admin'], fn: actionCoaches_ },

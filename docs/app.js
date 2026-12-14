@@ -4072,6 +4072,12 @@
   function renderTrainer(page, d) { ({ tpay: renderTPay, tmeet: renderTMeet, tcoach: renderTCoach, tbonus: renderTBonus })[page](d); }
   function tReload() { const page = location.hash.replace(/^#\/?/, '').split('/')[0]; if (T_TITLES[page]) viewTrainer(page, true); else api('trainer', { fresh: true }).then((d) => store.set('trainer', d)).catch(() => {}); }
 
+  // נדב (14/12/2026): כרטיס "התראות לטלפון" במסך התשלום שלו – רק לו עצמו (לא ב"תצוגה כמו נדב"). מקבל רק שתי התראות.
+  function tPushCard() {
+    if (!isTrainer() || state.viewAs) return '';
+    return pushCardHtml().replace(/ ?(בינתיים )?ההתראות (יופיעו|מופיעות) כאן, בפעמון 🔔\./g, '')
+      .replace('<b>התראות לטלפון</b>', '<b>התראות לטלפון</b><div class="muted small">רק שתי התראות: ביטול מאוחר של מאמן שלך, ומאמן חדש ששויך אליך.</div>');
+  }
   function renderTPay(d) {
     const months = d.months || [];
     if (!months.some((m) => m.key === tMonth)) tMonth = d.nowKey;
@@ -4089,8 +4095,10 @@
         ${line('הפניות שנקלטו', m.referrals, r.referral)}
         <div class="tpay-row total"><span class="grow">סה״כ</span><b>${ils(m.total)}</b></div>
       </div>
-      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(r.referral)}.</div>`}`, { back: !isTrainer() });
+      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(r.referral)}.</div>`}
+      ${tPushCard()}`, { back: !isTrainer() });
     $app.querySelectorAll('[data-mon]').forEach((b) => { b.onclick = () => { const j = i + Number(b.dataset.mon); if (months[j]) { tMonth = months[j].key; renderTPay(d); } }; });
+    if (isTrainer() && !state.viewAs) bindPushCard();
   }
 
   function renderTMeet(d) {
@@ -4414,6 +4422,7 @@
     const d = store.get('notifs') || { items: [], types: [], settings: {} };
     if (location.hash === '#/settings') renderSettings(d);
     else if (location.hash === '#/notifs') renderNotifs(d);
+    else if (isTrainer() && /^#\/tpay/.test(location.hash) && store.get('trainer')) renderTPay(store.get('trainer'));   // כרטיס ההתראות של נדב
   }
 
   // ---------- Push לטלפון (Firebase Cloud Messaging) ----------
@@ -4513,7 +4522,7 @@
 
   /** פעם ביום: מוודא שהמזהה של הטלפון עדיין בתוקף (גוגל מחליפה אותו מדי פעם) */
   function refreshPushToken() {
-    if (pushState() !== 'on' || state.viewAs || isTrainer()) return;
+    if (pushState() !== 'on' || state.viewAs) return;   // גם לנדב (14/12/2026) – המזהה של הטלפון שלו נשאר בתוקף
     if (Date.now() - Number(LS.get('lf_push_checked') || 0) < 864e5) return;
     fcmToken().then((token) => {
       LS.set('lf_push_checked', String(Date.now()));

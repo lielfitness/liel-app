@@ -291,10 +291,23 @@ function onbPopupScan_() {
     pops.push(it.pop);
     // Push (גם כשהאפליקציה סגורה); לחיצה פותחת את האפליקציה על הפופ-אפ. אותו קישור כמו התראת הקליטה – שורה אחת בפעמון.
     notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(r[1]) }, { noQuiet: true, replaceLink: true });
+    onbTrainerNotify_(r);
     onbTiming_(r[1], { push: Date.now(), name: it.pop.name, via: 'בדיקת גיבוי' });
   });
   writeJsonProp_('ONB_POPUPS', pops.slice(-10));
   props.setProperty('ONB_POP_SEEN', JSON.stringify(seen.slice(-200)));
+}
+/** קליטה עם "מלווה: נדב" שנוספה לתפעול → התראה לנדב (14/12/2026). לא בבדיקה, לא כשהמאמן כבר היה קיים.
+ *  נקרא פעם אחת לכל שורת סטטוס (מהקריאה המיידית מהטופס או מבדיקת הגיבוי), ובנוסף מוגן מכפילויות לפי מזהה התשובה. */
+function onbTrainerNotify_(r) {
+  try {
+    const ops = String(r[ONB_COLS_.ops] || '');
+    if (r[ONB_COLS_.test] === 'כן' || !/^נוסף/.test(ops) || ops.indexOf('מלווה: נדב') < 0) return 0;
+    const k = 'tcoach|' + r[ONB_COLS_.rid];
+    if (alreadySent_(k)) return 0;
+    markSent_(k);
+    return notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + String(r[ONB_COLS_.name] || '').trim(), text: 'נקלט/ה עכשיו. הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
+  } catch (e) { console.warn('onbTrainerNotify_: ' + e); return 0; }
 }
 /** שורת סטטוס → פריט פופ-אפ + כותרת ההתראה */
 function onbItem_(r) {

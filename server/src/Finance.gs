@@ -245,6 +245,7 @@ function actionCoachMentor_(req, ctx) {
   const name = String(req.name || '').trim();
   const mentor = req.mentor === 'נדב' ? 'נדב' : '';
   if (!name) throw apiError_('BAD_REQUEST', 'חסר שם');
+  let prev = '';
   finLock_(function () {
     const sh = finTab_(finSs_(), 'coaches');
     const n = sh.getLastRow() - 1;
@@ -253,10 +254,13 @@ function actionCoachMentor_(req, ctx) {
     for (let i = 0; i < names.length; i++) if (String(names[i][0]).trim() === name) { row = i + 2; break; }
     if (!row) throw apiError_('NOT_FOUND', 'המאמן לא נמצא בתפעול');
     if (!sh.getRange(1, 7).getValue()) sh.getRange(1, 7).setValue('מלווה');
+    prev = String(sh.getRange(row, 7).getValue() || '').trim();
     sh.getRange(row, 7).setValue(mentor);
     nadavListSafe_(sh);
   });
   CacheService.getScriptCache().removeAll(['coach_v1', TRAINER_CACHE_]);
+  // שויך עכשיו לנדב (ולא היה שלו קודם) → התראה לנדב (14/12/2026)
+  if (mentor === 'נדב' && prev !== 'נדב') notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + name, text: 'הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
   return { ok: true, mentor: mentor };
 }
 
