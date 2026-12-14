@@ -4185,7 +4185,6 @@
     const list = coaches.filter(cf.f);
     const lateUndo = undoRows('late|'), gapUndo = undoRows('gap|'), callUndo = undoRows('call|');
     shell('המאמנים שלי', `
-      <button class="btn" data-act="t-refer" style="width:100%;margin-bottom:10px">➕ הפניית מאמן</button>
       ${calls.length || callUndo ? `<div class="section-title">שיחות פתיחה${calls.length ? ` (${calls.length})` : ''}</div>${callUndo}
         <div class="mlist">${calls.map((c) => `
           <div class="card mrow late-open" data-call="${esc(c.name)}">
@@ -4225,7 +4224,6 @@
         </a>`).join('') : `<div class="card ${coaches.length ? 'muted' : 'empty-card'}">${coaches.length ? 'אין מאמנים בסינון הזה' : '🏋️ עוד אין לך מאמנים בליווי. כשליאל ישייך אליך מאמן, הוא יופיע כאן.'}</div>`}</div>
       ${tPushCard()}`);
     if (isTrainer() && !state.viewAs) bindPushCard();
-    $app.querySelector('[data-act="t-refer"]').onclick = openTRefer;
     $app.querySelectorAll('[data-tcf]').forEach((b) => { b.onclick = () => { tcFilter = b.dataset.tcf; renderTCoach(d); }; });
     $app.querySelectorAll('[data-tundo]').forEach((b) => { b.onclick = () => tUndo(b.dataset.tundo); });
     $app.querySelectorAll('[data-call]').forEach((row) => {
@@ -4284,6 +4282,7 @@
       <div class="field"><label for="tr-phone">טלפון</label><input id="tr-phone" type="tel" inputmode="tel" class="ltr-input" autocomplete="off"></div>
       <div class="field"><label for="tr-email">מייל (לא חובה)</label><input id="tr-email" type="email" inputmode="email" class="ltr-input" autocomplete="off"></div>
       <div class="muted small">הפרטים נכנסים כליד חדש אצל ליאל ושי. כשהמאמן נקלט - ${ils((store.get('trainer') || { rates: { referral: 500 } }).rates.referral)} נכנסים לחודש הקליטה.</div>
+      <div class="muted small">ההפניה תופיע כאן ברשימה אחרי שהמאמן ייקלט.</div>
       <div class="notice small" id="tr-warn" hidden></div>
       <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>שליחה</button><button class="btn ghost" data-x>ביטול</button></div>`);
     const $ = (q) => sh.el.querySelector(q);
@@ -4307,6 +4306,7 @@
     const vUndo = Object.keys(tDone).filter((k) => k.indexOf('video|') === 0 && undoLive('t', k))
       .map((k) => `<div class="card mrow decided"><div class="grow small">${esc(tDone[k].label)}</div><button class="btn small ghost" data-tundo="${esc(k)}">↶ ביטול</button></div>`).join('');
     shell('הבונוסים שלי', `
+      <button class="btn" data-act="t-refer" style="width:100%;margin-bottom:10px">➕ הפניית מאמן</button>
       <div class="section-title">סרטוני עדות · ${ils(r.video)} לסרטון</div>
       <button class="btn" data-act="t-video" style="width:100%;margin-bottom:10px">🎬 העלאת סרטון עדות</button>
       ${vUndo}
@@ -4320,6 +4320,7 @@
       ${refs.length ? `<div class="mlist">${refs.map((x) => `
         <div class="card mrow"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">נקלט ב-${esc(x.date)}</div></div><span class="pill">${ils(r.referral)}</span></div>`).join('')}</div>`
         : '<div class="card muted small">עוד אין הפניות. מאמן שנקלט עם "מקור: הפנייה נדב" יופיע כאן, ו-' + ils(r.referral) + ' ייכנסו לחודש הקליטה.</div>'}`);
+    $app.querySelector('[data-act="t-refer"]').onclick = openTRefer;   // עבר מ"המאמנים שלי" (14/12/2026)
     $app.querySelector('[data-act="t-video"]').onclick = () => openTVideo(d);
     $app.querySelectorAll('[data-vhide]').forEach((b) => {
       const v = vids.find((x) => x.id === b.dataset.vhide);
