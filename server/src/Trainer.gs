@@ -147,19 +147,26 @@ function actionTrainer_(req, ctx) {
   const referrals = trainerReferrals_();
   const nowKey = trainerMonthKey_(new Date());
   const months = {};
-  const mon = function (k) { return months[k] = months[k] || { key: k, label: trainerMonthLabel_(k), meetings: 0, videos: 0, referrals: 0 }; };
+  const mon = function (k) { return months[k] = months[k] || { key: k, label: trainerMonthLabel_(k), meetings: 0, videos: 0, referrals: 0, manual: [] }; };
   mon(nowKey);
   meetings.forEach(function (m) { if (m.paid && m.at) mon(trainerMonthKey_(new Date(m.at))).meetings++; });
   videos.forEach(function (v) { if (!v.cancelled && v.at) mon(trainerMonthKey_(new Date(v.at))).videos++; });
   referrals.forEach(function (r) { mon(trainerMonthKey_(new Date(r.at))).referrals++; });
+  // בונוס ידני של ליאל (14/12/2026) – בלי מה שבוטל
+  sysRows_('trainerAdj').rows.forEach(function (r) {
+    if (!r[0] || r[6] || !/^\d{4}-\d{2}$/.test(r[1])) return;
+    mon(r[1]).manual.push({ id: r[0], amount: Number(r[2]) || 0, note: r[3] });
+  });
   const list = Object.keys(months).sort().reverse().map(function (k) {
     const m = months[k];
-    m.total = m.meetings * TRAINER_RATES_.meeting + m.videos * TRAINER_RATES_.video + m.referrals * TRAINER_RATES_.referral;
+    m.total = m.meetings * TRAINER_RATES_.meeting + m.videos * TRAINER_RATES_.video + m.referrals * TRAINER_RATES_.referral +
+      m.manual.reduce(function (s, x) { return s + x.amount; }, 0);
     return m;
   });
   return {
+    bonusMonths: salBonusMonths_(),
     rates: TRAINER_RATES_, months: list, nowKey: nowKey, meetings: meetings, coaches: coaches, gap: gap, calls: calls,
-    videos: videos.map(function (v) { return Object.assign({}, v, { canUndo: !v.cancelled && v.at && trainerMonthKey_(new Date(v.at)) === nowKey }); })
+    videos: videos.filter(function (v) { return !(v.cancelled && hidden['video|' + v.id]); }).map(function (v) { return Object.assign({}, v, { canUndo: !v.cancelled && v.at && trainerMonthKey_(new Date(v.at)) === nowKey }); })
       .sort(function (a, b) { return b.at - a.at; }),
     referrals: referrals.sort(function (a, b) { return b.at - a.at; }),
     coachNames: mine.map(function (c) { return c.name; }),
@@ -169,6 +176,13 @@ function actionTrainer_(req, ctx) {
 /** סרטון עדות: הוספה (100 לחודש הנוכחי, מיד) או ביטול – רק בחודש הנוכחי */
 function actionTrainerVideo_(req, ctx) {
   const t = sysRows_('trainerBonus');
+  // "נקה" לסרטון שבוטל – מוסתר מהרשימה (14/12/2026). רק סרטון מבוטל.
+  if (req.hide) {
+    const r = t.rows.filter(function (x) { return x[0] === String(req.hide); })[0];
+    if (!r) throw apiError_('NOT_FOUND', 'הסרטון לא נמצא');
+    if (!r[6]) throw apiError_('BAD_REQUEST', 'אפשר לנקות רק סרטון שבוטל');
+    return trainerHideSet_('video|' + r[0], r[3], !req.unhide);
+  }
   if (req.undo) {
     const id = String(req.undo);
     for (let i = 0; i < t.rows.length; i++) {

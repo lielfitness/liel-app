@@ -76,14 +76,59 @@ function salaryAdjustments_(month) {
     try {
       const sh = systemSs_().getSheetByName(SAL_ADJ_TAB_);
       if (sh && sh.getLastRow() > 1) {
-        all = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues()
-          .map(function (r) { return { month: String(r[0]).trim(), amount: Number(String(r[1]).replace(/[^\d.\-]/g, '')) || 0, note: String(r[2]).trim() }; })
+        // F "מזהה" – רק בשורות שהאפליקציה הוסיפה (בונוס ידני, 14/12/2026). שורות בלי מזהה – אי אפשר למחוק מהאפליקציה
+        all = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues()
+          .map(function (r) { return { month: String(r[0]).trim(), amount: Number(String(r[1]).replace(/[^\d.\-]/g, '')) || 0, note: String(r[2]).trim(), id: String(r[5]).trim() }; })
           .filter(function (x) { return /^\d{4}-\d{2}$/.test(x.month) && x.amount; });
       }
       c.put('saladj_v1', JSON.stringify(all), 600);
     } catch (e) { console.warn('salary adjustments: ' + e); }
   }
-  return all.filter(function (x) { return x.month === month; }).map(function (x) { return { amount: x.amount, note: x.note }; });
+  return all.filter(function (x) { return x.month === month; }).map(function (x) { return { amount: x.amount, note: x.note, id: x.id || '' }; });
+}
+
+// ---------- בונוס ידני (ליאל בלבד, 14/12/2026) – לשי או לנדב, רק לחודש הנוכחי או הקודם ----------
+// שי: שורה חדשה ב"השלמות שכר (מערכת)" (עם מזהה ב-F). נדב: "בונוסים ידניים נדב". ✕ – שי: מוחק רק שורה עם המזהה; נדב: מסמן "בוטל".
+function salBonusMonths_() {
+  const n = new Date();
+  return [monthKey_(n), monthKey_(new Date(n.getFullYear(), n.getMonth() - 1, 1))];
+}
+function actionSalaryBonus_(req, ctx) {
+  const who = req.who === 'nadav' ? 'nadav' : req.who === 'shai' ? 'shai' : '';
+  if (!who) throw apiError_('BAD_REQUEST', 'למי הבונוס?');
+  const stamp = Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm');
+  if (req.undo) {
+    const id = String(req.undo);
+    if (!/^b[0-9a-z]+$/.test(id)) throw apiError_('BAD_REQUEST', 'מזהה לא תקין');
+    if (who === 'nadav') {
+      const t = sysRows_('trainerAdj');
+      for (let i = 0; i < t.rows.length; i++) if (t.rows[i][0] === id) { if (!t.rows[i][6]) t.sh.getRange(i + 2, 7).setValue(stamp); return { ok: true }; }
+      throw apiError_('NOT_FOUND', 'הבונוס לא נמצא');
+    }
+    const sh = systemSs_().getSheetByName(SAL_ADJ_TAB_);
+    const n = sh ? sh.getLastRow() - 1 : 0;
+    const ids = n > 0 ? sh.getRange(2, 6, n, 1).getDisplayValues() : [];
+    for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]).trim() === id) { sh.deleteRow(i + 2); CacheService.getScriptCache().remove('saladj_v1'); return { ok: true }; }
+    throw apiError_('NOT_FOUND', 'הבונוס לא נמצא');
+  }
+  const month = String(req.month || '');
+  if (salBonusMonths_().indexOf(month) < 0) throw apiError_('BAD_REQUEST', 'בונוס ידני - רק לחודש הנוכחי או הקודם');
+  const amount = Math.round(Number(req.amount));
+  if (!(amount >= 1 && amount <= 100000)) throw apiError_('BAD_REQUEST', 'סכום לא תקין');
+  const note = String(req.note || '').trim().slice(0, 200);
+  if (!note) throw apiError_('BAD_REQUEST', 'חסרה סיבה');
+  const id = 'b' + Date.now().toString(36) + ('00' + Math.floor(Math.random() * 1296).toString(36)).slice(-2);   // ייחודי גם באותה אלפית שנייה
+  if (who === 'nadav') {
+    sysTab_('trainerAdj').appendRow([id, month, String(amount), note, stamp, ctx.email, '']);
+  } else {
+    const ss = systemSs_();
+    let sh = ss.getSheetByName(SAL_ADJ_TAB_);
+    if (!sh) { sh = ss.insertSheet(SAL_ADJ_TAB_); sh.getRange(1, 1, 1, 5).setValues([['חודש', 'סכום', 'הסבר', 'נוסף', 'על ידי']]).setFontWeight('bold'); sh.getRange('A:F').setNumberFormat('@'); }
+    if (!String(sh.getRange(1, 6).getValue()).trim()) sh.getRange(1, 6).setValue('מזהה').setFontWeight('bold');
+    sh.appendRow([month, String(amount), 'בונוס - ' + note, stamp.slice(0, 10), 'ליאל (בונוס ידני מהאפליקציה)', id]);
+    CacheService.getScriptCache().remove('saladj_v1');
+  }
+  return { ok: true, id: id };
 }
 
 function actionMonth_(req, ctx) {

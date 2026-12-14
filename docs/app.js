@@ -445,7 +445,7 @@
     items.push({ h: '#/leads', ico: '👥', t: 'לידים' });
     items.push({ h: '#/untreated', ico: '⏰', t: 'לא טופלו', badge: untreatedCount() });
     items.push({ h: '#/ghosting', ico: '👻', t: 'גוסטינג' });
-    items.push({ h: '#/month', ico: '💰', t: 'החודש שלי' });
+    items.push({ h: '#/month', ico: '💰', t: 'השכר שלי' });
     return items;
   }
   function untreatedCount() {
@@ -1307,7 +1307,7 @@
     if (parts[0] === 'leads') updateLeadsView();
     else if (parts[0] === 'lead' && parts[1]) { const l = findLead(decodeURIComponent(parts[1])); if (l && !cardBusy()) renderLead(l); }
     else if (parts[0] === 'untreated' && !isEditing()) renderUntreated();
-    else if (parts[0] === 'month' && state.month && !isEditing()) renderMonth(isAdmin() ? 'שכר שי' : 'החודש שלי', monthLocal(state.leads, state.month));
+    else if (parts[0] === 'month' && state.month && !isEditing()) renderMonth(isAdmin() ? 'שכר שי' : 'השכר שלי', monthLocal(state.leads, state.month));
   }
   // פעולות "נקה" שעוד בדרך לשרת – 🔄 מחכה להן, כדי שהרשימה שתגיע כבר תכיר אותן
   const opsInFlight = new Set();
@@ -2217,7 +2217,7 @@
   }
 
   async function viewMonth() {
-    const title = isAdmin() ? 'שכר שי' : 'החודש שלי';
+    const title = isAdmin() ? 'שכר שי' : 'השכר שלי';
     if (!state.month) { const n = new Date(); state.month = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); }
     // מיד: חישוב מקומי מהלידים שבזיכרון (כולל שינויים שעוד נשמרים). השרת מאשר ברקע, ואם יש פער – השרת קובע.
     if (!state.leads) { const c = store.get('leads'); if (c) applyLeadsData(c); }
@@ -2328,7 +2328,8 @@
           <div class="amt">${ils(m.amount)}</div>
         </a>`).join('')}</div>` : '<div class="empty">עוד אין זומים בחודש הזה</div>'}
       ${(d.adjustments || []).length ? `<div class="section-title">השלמות</div>
-        <div class="mlist">${d.adjustments.map((a) => `<div class="card mrow"><div class="grow"><b>${esc(a.note || 'השלמה')}</b><div class="muted small">לא נספרת כפגישה ולא משנה מדרגות</div></div><div class="amt">${a.amount > 0 ? '+' : ''}${ils(a.amount)}</div></div>`).join('')}</div>` : ''}
+        <div class="mlist">${d.adjustments.map((a) => `<div class="card mrow"><div class="grow"><b>${esc(a.note || 'השלמה')}</b><div class="muted small">לא נספרת כפגישה ולא משנה מדרגות</div></div><div class="amt">${a.amount > 0 ? '+' : ''}${ils(a.amount)}</div>${a.id && canBonus() ? `<button class="icon-btn" data-bdel="${esc(a.id)}" aria-label="ביטול בונוס" title="ביטול הבונוס">✕</button>` : ''}</div>`).join('')}</div>` : ''}
+      ${canBonus() && bonusMonthOk(d.month) ? '<button class="btn secondary" data-act="add-bonus" style="width:100%;margin-top:10px">➕ הוספת בונוס ידני</button>' : ''}
       ${d.pending.length ? `<div class="section-title">ממתינות לתוצאת זום - עוד לא נספרות (${d.pending.length})</div>
         <div class="mlist">${d.pending.map((x) => `<a class="card mrow" href="#/lead/${esc(x.id)}" style="text-decoration:none;color:inherit"><div class="grow"><b>${esc(x.name)}</b></div><span class="pill warn">${esc(fmtIso(x.date))}</span></a>`).join('')}</div>` : ''}
       ${d.noShow.length ? `<div class="section-title">לא הגיעו - בלי בונוס (${d.noShow.length})</div>
@@ -2336,6 +2337,38 @@
 
     $app.querySelectorAll('[data-m]').forEach((b) => {
       b.onclick = () => { state.month = shiftMonth(state.month, Number(b.dataset.m)); viewMonth(); };
+    });
+    bindBonus('shai', d.month, monthLabel(d.month), () => viewMonth());
+  }
+
+  // ---------- בונוס ידני (14/12/2026): רק ליאל (לא ב"כמו שי" / "כמו נדב"), לשי ולנדב, רק לחודש הנוכחי או הקודם ----------
+  function canBonus() { return state.realRole === 'admin' && isAdmin() && !state.viewAs; }
+  function bonusMonthOk(key) { return key === monthKeyNow(0) || key === monthKeyNow(-1); }
+  function bindBonus(who, month, label, reload) {
+    const name = who === 'nadav' ? 'נדב' : 'שי';
+    const add = $app.querySelector('[data-act="add-bonus"]');
+    if (add) add.onclick = () => {
+      const sh = openSheet(`
+        <div class="row"><b class="grow">בונוס ידני ל${name} - ${esc(label)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+        <div class="field"><label for="bn-amt">כמה הבונוס? (₪)</label><input id="bn-amt" type="number" inputmode="numeric" min="1" step="1" style="width:120px"></div>
+        <div class="field"><label for="bn-note">סיבת הבונוס</label><input id="bn-note" autocomplete="off" maxlength="200"></div>
+        <div class="notice small" id="bn-warn" hidden></div>
+        <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>המשך</button><button class="btn ghost" data-x>ביטול</button></div>`);
+      const q = (x) => sh.el.querySelector(x);
+      setTimeout(() => q('#bn-amt').focus(), 50);
+      q('[data-ok]').onclick = () => {
+        const amount = Math.round(Number(q('#bn-amt').value)), note = q('#bn-note').value.trim();
+        const bad = (m) => { const w = q('#bn-warn'); w.hidden = false; w.textContent = m; };
+        if (!(amount >= 1)) return bad('כמה הבונוס?');
+        if (!note) return bad('מה סיבת הבונוס?');
+        sh.close();
+        confirmSheet('אישור בונוס', `<div>בונוס <b>${ils(amount)}</b> ל${name} - ${esc(label)}</div><div class="muted small">${esc(note)}</div>`, 'להוסיף', () =>
+          api('salaryBonus', { who, month, amount, note }).then(() => { toast('✓ הבונוס נוסף'); reload(); }).catch((e) => toast('לא נשמר: ' + e.message, true)));
+      };
+    };
+    $app.querySelectorAll('[data-bdel]').forEach((b) => {
+      b.onclick = () => confirmSheet('ביטול בונוס', `<div>לבטל את הבונוס הזה ל${name}? הוא יורד מהסה״כ של החודש.</div>`, 'לבטל', () =>
+        api('salaryBonus', { who, undo: b.dataset.bdel }).then(() => { toast('✓ הבונוס בוטל'); reload(); }).catch((e) => toast('לא בוטל: ' + e.message, true)));
     });
   }
 
@@ -4096,10 +4129,13 @@
         ${line('פגישות שחויבו', m.meetings, r.meeting)}
         ${line('סרטוני עדות', m.videos, r.video)}
         ${line('הפניות שנקלטו', m.referrals, r.referral)}
+        ${(m.manual || []).map((x) => `<div class="tpay-row"><span class="grow">בונוס ידני - ${esc(x.note)}</span><b>${ils(x.amount)}</b>${canBonus() ? `<button class="icon-btn" data-bdel="${esc(x.id)}" aria-label="ביטול בונוס" title="ביטול הבונוס">✕</button>` : ''}</div>`).join('')}
         <div class="tpay-row total"><span class="grow">סה״כ</span><b>${ils(m.total)}</b></div>
       </div>
-      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(r.referral)}.</div>`}`, { back: !isTrainer() });
+      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(r.referral)}.</div>`}
+      ${canBonus() && (d.bonusMonths || []).includes(m.key) ? '<button class="btn secondary" data-act="add-bonus" style="width:100%;margin-top:10px">➕ הוספת בונוס ידני</button>' : ''}`, { back: !isTrainer() });
     $app.querySelectorAll('[data-mon]').forEach((b) => { b.onclick = () => { const j = i + Number(b.dataset.mon); if (months[j]) { tMonth = months[j].key; renderTPay(d); } }; });
+    bindBonus('nadav', m.key, m.label, () => viewTrainer('tpay', true));
   }
 
   function trainerLate(m, what, d) {
@@ -4120,6 +4156,7 @@
   function redrawTrainer() {
     const page = location.hash.replace(/^#\/?/, '').split('/')[0];
     if (page === 'tcoach' && store.get('trainer') && !isEditing()) renderTCoach(store.get('trainer'));
+    else if (page === 'tbonus' && store.get('trainer') && !isEditing()) renderTBonus(store.get('trainer'));
   }
   function tDecide(key, label, doIt, undoIt) {
     tDone[key] = { label, undo: undoIt };
@@ -4266,20 +4303,29 @@
   }
 
   function renderTBonus(d) {
-    const vids = d.videos || [], refs = d.referrals || [], r = d.rates;
+    const vids = (d.videos || []).filter((v) => !tDone['video|' + v.id]), refs = d.referrals || [], r = d.rates;
+    const vUndo = Object.keys(tDone).filter((k) => k.indexOf('video|') === 0 && undoLive('t', k))
+      .map((k) => `<div class="card mrow decided"><div class="grow small">${esc(tDone[k].label)}</div><button class="btn small ghost" data-tundo="${esc(k)}">↶ ביטול</button></div>`).join('');
     shell('הבונוסים שלי', `
       <div class="section-title">סרטוני עדות · ${ils(r.video)} לסרטון</div>
       <button class="btn" data-act="t-video" style="width:100%;margin-bottom:10px">🎬 העלאת סרטון עדות</button>
+      ${vUndo}
       ${vids.length ? `<div class="mlist">${vids.map((v) => `
         <div class="card mrow ${v.cancelled ? 'decided' : ''}">
           <div class="grow"><b>${esc(v.date)}</b>${v.coach ? ' · ' + esc(v.coach) : ''}<div class="small muted">${v.cancelled ? 'בוטל' : ils(r.video)}${v.url ? ` · <a href="${esc(v.url)}" target="_blank" rel="noopener">▶️ הסרטון</a>` : ''}</div></div>
           ${v.canUndo ? `<button class="btn small ghost" data-vundo="${esc(v.id)}">ביטול</button>` : ''}
+          ${v.cancelled ? `<button class="btn small ghost" data-vhide="${esc(v.id)}">נקה</button>` : ''}
         </div>`).join('')}</div>` : '<div class="card muted small">עוד לא העלית סרטונים. כל סרטון שעולה נכנס מיד לשכר של החודש.</div>'}
       <div class="section-title">הפניות · ${ils(r.referral)} למאמן שנקלט</div>
       ${refs.length ? `<div class="mlist">${refs.map((x) => `
         <div class="card mrow"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">נקלט ב-${esc(x.date)}</div></div><span class="pill">${ils(r.referral)}</span></div>`).join('')}</div>`
         : '<div class="card muted small">עוד אין הפניות. מאמן שנקלט עם "מקור: הפנייה נדב" יופיע כאן, ו-' + ils(r.referral) + ' ייכנסו לחודש הקליטה.</div>'}`);
     $app.querySelector('[data-act="t-video"]').onclick = () => openTVideo(d);
+    $app.querySelectorAll('[data-vhide]').forEach((b) => {
+      const v = vids.find((x) => x.id === b.dataset.vhide);
+      b.onclick = () => tDecide('video|' + v.id, 'נוקה: סרטון מ-' + v.date, () => api('trainerVideo', { hide: v.id }), () => api('trainerVideo', { hide: v.id, unhide: true }));
+    });
+    $app.querySelectorAll('[data-tundo]').forEach((b) => { b.onclick = () => tUndo(b.dataset.tundo); });
     $app.querySelectorAll('[data-vundo]').forEach((b) => {
       b.onclick = () => confirmSheet('ביטול סרטון', '<div>לבטל את הסרטון? ' + ils(r.video) + ' יורדים מהתשלום של החודש.</div>', 'לבטל', () =>
         api('trainerVideo', { undo: b.dataset.vundo }).then(() => { toast('✓ בוטל'); tReload(); }).catch((e) => toast('לא בוטל: ' + e.message, true)));

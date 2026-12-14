@@ -86,6 +86,8 @@ const ACTIONS = {
   trainerRefer:   { roles: ['admin', 'trainer'], fn: actionTrainerRefer_ },
   trainerUploadStart: { roles: ['admin', 'trainer'], fn: actionTrainerUploadStart_ },
   trainerUploadChunk: { roles: ['admin', 'trainer'], fn: actionTrainerUploadChunk_ },
+  // בונוס ידני (14/12/2026): ליאל בלבד (גם לא ב"כמו שי" / "כמו נדב")
+  salaryBonus:    { roles: ['admin'], fn: actionSalaryBonus_ },
   coachMentor:    { roles: ['admin'], fn: actionCoachMentor_ },
 };
 
