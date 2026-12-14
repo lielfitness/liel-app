@@ -58,7 +58,7 @@ function trainerVideos_() {
   return sysRows_('trainerBonus').rows.filter(function (r) { return r[0]; }).map(function (r) {
     const p = String(r[1]).split('-');
     const at = p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12).getTime() : 0;
-    return { id: r[0], at: at, date: p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : r[1], coach: r[3], cancelled: !!r[6] };
+    return { id: r[0], at: at, date: p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : r[1], coach: r[3], cancelled: !!r[6], url: r[7] || '' };
   });
 }
 
@@ -84,7 +84,8 @@ function trainerMine_(d) {
 
 function actionTrainer_(req, ctx) {
   const d = coachesData_(!!req.fresh);
-  const cleared = clearedLateIds_();
+  const cleared = clearedLateIds_();          // "נקה" של ליאל – החלטה: לא חויבה
+  const hidden = trainerHidden_();            // "נקה" של נדב – מוסתר רק אצלו (14/12/2026)
   const tracks = onbTracks_();
   const topics = trainerTopics_();
   const mine = trainerMine_(d);
@@ -106,12 +107,13 @@ function actionTrainer_(req, ctx) {
     if (paid && c && c.pkg != null && m.left != null && m.left !== '') { num = c.pkg - Number(m.left); if (!(num >= 1)) num = null; }
     let state;
     if (paid) state = late ? 'בוטלה - חויבה' : 'התקיימה';
-    else if (late) state = m.mark ? '⏳ תחויב בהורדה הבאה' : cleared[m.id] ? 'בוטלה - לא חויבה' : 'בוטלה פחות מ-24 שעות לפני - מחכה להחלטה שלך';
+    else if (late) state = m.mark ? '⏳ תחויב בהורדה הבאה' : cleared[m.id] ? 'בוטלה - לא חויבה' : hidden['late|' + m.id] ? 'בוטלה - נוקתה אצלך' : 'בוטלה פחות מ-24 שעות לפני - מחכה להחלטה';
     else if (m.charged === 'הוחזרה') state = 'הוחזרה - לא בתשלום';
     else state = 'לא נספרה (בבדיקה)';
     return { id: m.id, at: m.at, date: m.date, time: m.time, coach: m.coach, num: num, total: total,
       topic: num && num <= total ? (topics[num - 1] || '') : '', state: state, paid: paid, late: late, mark: !!m.mark,
-      open: late && !paid && !m.mark && !cleared[m.id], cleared: late && !paid && !m.mark && !!cleared[m.id] };
+      open: late && !paid && !m.mark && !cleared[m.id] && !hidden['late|' + m.id],
+      cleared: late && !paid && !m.mark && !cleared[m.id] && !!hidden['late|' + m.id] };
   }).sort(function (a, b) { return b.at - a.at; });
 
   // טלפונים – לפי המייל בגיליון הלידים (רק של המאמנים שלו)
@@ -126,9 +128,20 @@ function actionTrainer_(req, ctx) {
     const track = trackOf(c), total = TRAINER_TOTAL_[track];
     let done = c.pkg != null && c.left != null ? c.pkg - c.left : 0;
     done = Math.max(0, Math.min(total, done));
+    const ems = c.email.toLowerCase().split(/[,;\s]+/).filter(function (e) { return e.indexOf('@') > 0; });
+    // היסטוריית הפגישות של המאמן (כל השורות שלו ב"יומן פגישות" – תאריך, שעה, סטטוס; בלי סכומים)
+    const history = d.meetings.filter(function (m) { return m.coach === c.name || (m.email && ems.indexOf(m.email) >= 0); })
+      .sort(function (a, b) { return b.at - a.at; })
+      .map(function (m) { return { date: m.date, time: m.time, status: m.status, charged: m.charged === 'כן' }; });
     return { name: c.name, track: track, done: done, total: total, next: done < total ? (topics[done] || '') : '',
-      phone: phones[c.name] || '', fileUrl: trainerFileUrl_(c) };
+      phone: phones[c.name] || '', fileUrl: trainerFileUrl_(c), left: c.left, pkg: c.pkg, history: history };
   });
+  const mineSet = {};
+  mine.forEach(function (c) { mineSet[c.name] = 1; });
+  // "לא בוצעה פגישה 3 שבועות" – רק המאמנים שלו, בלי מה שליאל ניקתה ובלי מה שהוא ניקה אצלו
+  const gv = coachGapView_();
+  const gap = gv ? { at: gv.at, rows: gv.rows.filter(function (r) { return mineSet[r.name] && !hidden['gap|' + gapKey_(r.name, r.last)]; }) } : null;
+  const calls = trainerCallsOpen_().filter(function (x) { return mineSet[x.name]; });
 
   const videos = trainerVideos_();
   const referrals = trainerReferrals_();
@@ -145,7 +158,7 @@ function actionTrainer_(req, ctx) {
     return m;
   });
   return {
-    rates: TRAINER_RATES_, months: list, nowKey: nowKey, meetings: meetings, coaches: coaches,
+    rates: TRAINER_RATES_, months: list, nowKey: nowKey, meetings: meetings, coaches: coaches, gap: gap, calls: calls,
     videos: videos.map(function (v) { return Object.assign({}, v, { canUndo: !v.cancelled && v.at && trainerMonthKey_(new Date(v.at)) === nowKey }); })
       .sort(function (a, b) { return b.at - a.at; }),
     referrals: referrals.sort(function (a, b) { return b.at - a.at; }),
@@ -170,8 +183,19 @@ function actionTrainerVideo_(req, ctx) {
   }
   const coach = String(req.coach || '').trim();
   if (coach && !trainerMine_(coachesData_(false)).some(function (c) { return c.name === coach; })) throw apiError_('BAD_REQUEST', 'המאמן לא ברשימה שלך');
+  // סרטון נרשם רק אחרי שהקובץ עלה לתיקייה (ליאל, 14/12/2026)
+  const up = trainerUploadGet_(req.uid, ctx);
+  const fileId = String(req.fileId || up.fileId || '');
+  if (!/^[\w-]{10,}$/.test(fileId)) throw apiError_('BAD_REQUEST', 'הסרטון עוד לא עלה עד הסוף');
+  const f = trainerDrive_('get', 'https://www.googleapis.com/drive/v3/files/' + fileId + '?fields=id,name,size,parents,trashed');
+  if (!f || f.trashed || (f.parents || []).indexOf(trainerVideoFolder_()) < 0) throw apiError_('BAD_REQUEST', 'הסרטון לא נמצא בתיקיית העדויות - נסו להעלות שוב');
+  const link = 'https://drive.google.com/file/d/' + fileId + '/view';
   const id = 'v' + Date.now().toString(36);
-  t.sh.appendRow([id, Utilities.formatDate(new Date(), TZ_, 'yyyy-MM-dd'), 'סרטון עדות', coach, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm'), ctx.email, '']);
+  if (t.rows.some(function (r) { return r[7] === link; })) return { ok: true, duplicate: true };
+  if (!String(t.sh.getRange(1, 8).getValue()).trim()) t.sh.getRange(1, 8).setValue('קובץ').setFontWeight('bold');
+  t.sh.appendRow([id, Utilities.formatDate(new Date(), TZ_, 'yyyy-MM-dd'), 'סרטון עדות', coach, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm'), ctx.email, '', link]);
+  CacheService.getScriptCache().remove('tvup:' + up.uid);
+  notify_('video_new', { title: '🎬 סרטון עדות חדש - נדב' + (coach ? ' (' + coach + ')' : ''), text: 'נשמר בתיקייה "' + TRAINER_VIDEO_FOLDER_ + '"', link: '#/tpay' });
   return { ok: true, id: id };
 }
 
@@ -188,10 +212,173 @@ function actionTrainerLate_(req, ctx) {
   if (!m || m.mentor !== TRAINER_NAME_ || !mineNames[m.coach] || m.status.indexOf('ביטול מאוחר') !== 0) throw apiError_('NOT_FOUND', 'הביטול לא נמצא ברשימה שלך');
   if (m.charged === 'כן') throw apiError_('BAD_REQUEST', 'הפגישה כבר חויבה בהורדה');
   if (req.do === 'charge' || req.do === 'uncharge') {
-    if (req.do === 'charge') actionLateClear_({ id: id, undo: true }, ctx);
+    if (req.do === 'charge') trainerHideSet_('late|' + id, m.coach, false);
     return actionLateCharge_({ id: id, want: req.do === 'charge' }, ctx);
   }
-  if (req.do === 'nocharge') return actionLateClear_({ id: id, coach: m.coach, date: m.date }, ctx);
-  if (req.do === 'undoNocharge') return actionLateClear_({ id: id, undo: true }, ctx);
+  // "נקה" של נדב – מסתיר רק אצלו; אצל ליאל השורה נשארת עד שהיא מנקה (14/12/2026)
+  if (req.do === 'nocharge') return trainerHideSet_('late|' + id, m.coach, true);
+  if (req.do === 'undoNocharge') return trainerHideSet_('late|' + id, m.coach, false);
   throw apiError_('BAD_REQUEST', 'פעולה לא מוכרת');
+}
+
+// ---------- "נקה" של נדב – מוסתר רק אצלו (ליאל, 14/12/2026) ----------
+// מפתחות: 'late|<מזהה פגישה>' (ביטול מאוחר), 'gap|<מאמן>|<פגישה אחרונה>' (לא בוצעה פגישה 3 שבועות)
+function trainerHidden_() {
+  const out = {};
+  sysRows_('trainerHide').rows.forEach(function (r) { if (r[0]) out[r[0]] = 1; });
+  return out;
+}
+function trainerHideSet_(key, coach, on) {
+  const t = sysRows_('trainerHide');
+  if (!on) { for (let i = t.rows.length - 1; i >= 0; i--) if (t.rows[i][0] === key) t.sh.deleteRow(i + 2); return { ok: true }; }
+  if (!t.rows.some(function (r) { return r[0] === key; })) t.sh.appendRow([key, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm'), String(coach || '')]);
+  return { ok: true };
+}
+function trainerMineNames_() {
+  const out = {};
+  trainerMine_(coachesData_(false)).forEach(function (c) { out[c.name] = 1; });
+  return out;
+}
+/** "נקה" / ↶ על "לא בוצעה פגישה 3 שבועות" – רק למאמן שלו */
+function actionTrainerGapHide_(req, ctx) {
+  const name = String(req.name || '').trim();
+  if (!trainerMineNames_()[name]) throw apiError_('NOT_FOUND', 'המאמן לא ברשימה שלך');
+  return trainerHideSet_('gap|' + gapKey_(name, req.last || null), name, !req.undo);
+}
+
+// ---------- שיחות פתיחה (ליאל, 14/12/2026) ----------
+// שורה נוצרת כשמאמן משויך לנדב: בקליטה (מלווה נדב) או כשליאל משנה מלווה לנדב בכרטיס המאמן. נדב מסמן "בוצע" / "נקה".
+function trainerCallsOpen_() {
+  return sysRows_('trainerCalls').rows.filter(function (r) { return r[0] && !r[3]; })
+    .map(function (r) { return { name: r[0], date: r[1], via: r[2] }; });
+}
+function trainerCallAdd_(name, via) {
+  try {
+    name = String(name || '').trim();
+    if (!name) return;
+    const t = sysRows_('trainerCalls');
+    if (t.rows.some(function (r) { return r[0] === name && !r[3]; })) return;   // כבר יש שיחה פתוחה
+    t.sh.appendRow([name, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy'), via, '', '']);
+  } catch (e) { console.warn('trainerCallAdd_: ' + e); }
+}
+function actionTrainerCall_(req, ctx) {
+  const name = String(req.name || '').trim();
+  if (!trainerMineNames_()[name]) throw apiError_('NOT_FOUND', 'המאמן לא ברשימה שלך');
+  const t = sysRows_('trainerCalls');
+  const stamp = Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm');
+  for (let i = t.rows.length - 1; i >= 0; i--) {
+    const r = t.rows[i];
+    if (r[0] !== name) continue;
+    if (req.do === 'undo') { if (r[3]) { t.sh.getRange(i + 2, 4, 1, 2).setValues([['', stamp]]); return { ok: true }; } continue; }
+    if (r[3]) continue;
+    t.sh.getRange(i + 2, 4, 1, 2).setValues([[req.do === 'done' ? 'בוצע' : 'נוקה', stamp]]);
+    return { ok: true };
+  }
+  if (req.do === 'undo') return { ok: true };
+  throw apiError_('NOT_FOUND', 'שיחת הפתיחה לא נמצאה');
+}
+
+// ---------- הפניית מאמן (ליאל, 14/12/2026) ----------
+// נדב מוסיף ליד: שם "<שם> (דרך נדב)", מקור "הפנייה נדב". ליאל ושי מקבלים "ליד חדש" כמו לידים מהאתר.
+// נדב לא רואה לידים: אם הטלפון כבר קיים – רק "כבר במערכת", בלי שום פרט של הליד הקיים.
+const TRAINER_REF_SUFFIX_ = ' (דרך נדב)';
+function actionTrainerRefer_(req, ctx) {
+  const name = String(req.name || '').trim().replace(/\s*\(דרך נדב\)\s*$/, '').slice(0, 80);
+  if (!name) throw apiError_('BAD_REQUEST', 'חסר שם');
+  const out = actionAddLead_({ name: name + TRAINER_REF_SUFFIX_, phone: String(req.phone || '').trim(), email: String(req.email || '').trim().toLowerCase(),
+    source: 'הפנייה נדב' }, ctx, { who: TRAINER_NAME_ });
+  if (out && out.duplicate) return { exists: true };
+  return { ok: true };
+}
+
+// ---------- סרטוני עדות: העלאה לתיקייה "עדויות מאמנים - צוות" (ליאל, 14/12/2026) ----------
+// הרשאה מצומצמת drive.file: השרת נוגע רק בתיקייה ובקבצים שהוא עצמו יצר. בשאר הדרייב – קריאה בלבד, כמו קודם.
+// ההעלאה: השרת פותח "סשן העלאה" בדרייב; הטלפון שולח את הקובץ בחלקים – ישר לדרייב, ואם הדפדפן חוסם – דרך השרת.
+const TRAINER_VIDEO_FOLDER_ = 'עדויות מאמנים - צוות';
+const TRAINER_VIDEO_MAX_ = 2 * 1024 * 1024 * 1024;   // 2GB
+function trainerDrive_(method, url, body) {
+  const opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  const r = UrlFetchApp.fetch(url, opt);
+  const code = r.getResponseCode();
+  if (code === 404) return null;
+  if (code >= 300) throw apiError_('ERROR', 'דרייב: ' + code + ' ' + String(r.getContentText()).slice(0, 200));
+  try { return JSON.parse(r.getContentText() || '{}'); } catch (e) { return {}; }
+}
+/** מזהה התיקייה (נוצרת בפעם הראשונה בדרייב של ליאל) */
+function trainerVideoFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('TESTIMONIAL_FOLDER_ID');
+  if (id) {
+    const f = trainerDrive_('get', 'https://www.googleapis.com/drive/v3/files/' + id + '?fields=id,trashed');
+    if (f && !f.trashed) return id;
+  }
+  const lock = LockService.getScriptLock();
+  const got = lock.tryLock(15000);
+  try {
+    const again = props.getProperty('TESTIMONIAL_FOLDER_ID');
+    if (again && again !== id) return again;
+    const f = trainerDrive_('post', 'https://www.googleapis.com/drive/v3/files?fields=id', { name: TRAINER_VIDEO_FOLDER_, mimeType: 'application/vnd.google-apps.folder' });
+    props.setProperty('TESTIMONIAL_FOLDER_ID', f.id);
+    return f.id;
+  } finally { if (got) lock.releaseLock(); }
+}
+function trainerUploadGet_(uid, ctx) {
+  const raw = uid ? CacheService.getScriptCache().get('tvup:' + String(uid)) : null;
+  if (!raw) throw apiError_('BAD_REQUEST', 'ההעלאה פגה - נסו להעלות שוב');
+  const up = JSON.parse(raw);
+  if (up.by !== ctx.email) throw apiError_('FORBIDDEN', 'ההעלאה לא שלך');
+  up.uid = String(uid);
+  return up;
+}
+function trainerUploadPut_(up) { CacheService.getScriptCache().put('tvup:' + up.uid, JSON.stringify(up), 21600); }
+
+/** פותח סשן העלאה בדרייב. מחזיר מזהה + כתובת הסשן (כתובת חד-פעמית שמאפשרת רק את העלאת הקובץ הזה) */
+function actionTrainerUploadStart_(req, ctx) {
+  const size = Number(req.size), type = String(req.type || '');
+  if (!/^video\//.test(type)) throw apiError_('BAD_REQUEST', 'אפשר להעלות רק סרטון');
+  if (!(size > 0) || size > TRAINER_VIDEO_MAX_) throw apiError_('BAD_REQUEST', 'הסרטון גדול מ-2GB');
+  const coach = String(req.coach || '').trim();
+  if (coach && !trainerMineNames_()[coach]) throw apiError_('BAD_REQUEST', 'המאמן לא ברשימה שלך');
+  const ext = (String(req.name || '').match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0];
+  const fname = 'עדות' + (coach ? ' - ' + coach : '') + ' - ' + Utilities.formatDate(new Date(), TZ_, 'yyyy-MM-dd HH-mm') + ext;
+  const origin = String(getConfig_().appUrl || '').replace(/^(https?:\/\/[^\/]+).*$/, '$1');
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,parents', {
+    method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(size), Origin: origin },
+    payload: JSON.stringify({ name: fname, parents: [trainerVideoFolder_()], description: 'סרטון עדות - הועלה ע"י נדב מהאפליקציה' + (coach ? ' · מאמן: ' + coach : '') }),
+  });
+  const loc = r.getHeaders().Location || r.getHeaders().location;
+  if (r.getResponseCode() !== 200 || !loc) throw apiError_('ERROR', 'דרייב לא פתח העלאה (' + r.getResponseCode() + ')');
+  const up = { uid: Utilities.getUuid().replace(/-/g, '').slice(0, 16), uri: loc, size: size, coach: coach, by: ctx.email, fileId: '' };
+  trainerUploadPut_(up);
+  return { uid: up.uid, uri: loc };
+}
+/** חלק של הסרטון דרך השרת (כשהדפדפן לא מצליח לשלוח ישר לדרייב). data = base64 */
+function actionTrainerUploadChunk_(req, ctx) {
+  const up = trainerUploadGet_(req.uid, ctx);
+  const start = Number(req.start);
+  const bytes = Utilities.base64Decode(String(req.data || ''));
+  if (!(start >= 0) || !bytes.length || start + bytes.length > up.size) throw apiError_('BAD_REQUEST', 'חלק לא תקין');
+  const r = UrlFetchApp.fetch(up.uri, { method: 'put', contentType: 'application/octet-stream', payload: bytes, muteHttpExceptions: true, followRedirects: false,
+    headers: { 'Content-Range': 'bytes ' + start + '-' + (start + bytes.length - 1) + '/' + up.size } });
+  const code = r.getResponseCode();
+  if (code === 200 || code === 201) {
+    const j = JSON.parse(r.getContentText() || '{}');
+    up.fileId = j.id || '';
+    trainerUploadPut_(up);
+    return { done: true, fileId: up.fileId };
+  }
+  if (code === 308) {
+    const range = String(r.getHeaders().Range || r.getHeaders().range || '');
+    const m = range.match(/-(\d+)$/);
+    return { next: m ? Number(m[1]) + 1 : 0 };   // בלי Range = דרייב עוד לא שמר כלום → מתחילים מההתחלה
+  }
+  throw apiError_('ERROR', 'דרייב: ' + code);
+}
+
+/** להרצה פעם אחת מהעורך אחרי ההעלאה: מאשר את ההרשאה החדשה (drive.file) ויוצר את התיקייה */
+function authorizeVideoUpload() {
+  const id = trainerVideoFolder_();
+  console.log('✅ התיקייה "' + TRAINER_VIDEO_FOLDER_ + '" מוכנה: https://drive.google.com/drive/folders/' + id);
 }

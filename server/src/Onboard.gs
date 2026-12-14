@@ -306,7 +306,8 @@ function onbTrainerNotify_(r) {
     const k = 'tcoach|' + r[ONB_COLS_.rid];
     if (alreadySent_(k)) return 0;
     markSent_(k);
-    return notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + String(r[ONB_COLS_.name] || '').trim(), text: 'נקלט/ה עכשיו. הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
+    trainerCallAdd_(String(r[ONB_COLS_.name] || '').trim(), 'קליטה');   // שיחת פתיחה (14/12/2026)
+    return notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + String(r[ONB_COLS_.name] || '').trim(), text: 'נקלט/ה עכשיו. לקבוע שיחת פתיחה - הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
   } catch (e) { console.warn('onbTrainerNotify_: ' + e); return 0; }
 }
 /** שורת סטטוס → פריט פופ-אפ + כותרת ההתראה */

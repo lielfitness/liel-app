@@ -80,6 +80,12 @@ const ACTIONS = {
   trainer:        { roles: ['admin', 'trainer'], fn: actionTrainer_ },
   trainerVideo:   { roles: ['admin', 'trainer'], fn: actionTrainerVideo_ },
   trainerLate:    { roles: ['admin', 'trainer'], fn: actionTrainerLate_ },
+  // 14/12/2026: "נקה" ב-3 שבועות (רק אצלו), שיחות פתיחה, הפניית מאמן (ליד), העלאת סרטון עדות לדרייב
+  trainerGapHide: { roles: ['admin', 'trainer'], fn: actionTrainerGapHide_ },
+  trainerCall:    { roles: ['admin', 'trainer'], fn: actionTrainerCall_ },
+  trainerRefer:   { roles: ['admin', 'trainer'], fn: actionTrainerRefer_ },
+  trainerUploadStart: { roles: ['admin', 'trainer'], fn: actionTrainerUploadStart_ },
+  trainerUploadChunk: { roles: ['admin', 'trainer'], fn: actionTrainerUploadChunk_ },
   coachMentor:    { roles: ['admin'], fn: actionCoachMentor_ },
 };
 

@@ -7,7 +7,7 @@
 
 const USER_NAMES_BY_ROLE_ = { admin: 'ליאל', leads: 'שי' };
 
-function actionAddLead_(req, ctx) {
+function actionAddLead_(req, ctx, opt) {
   const name = String(req.name || '').trim();
   const phone = String(req.phone || '').trim();
   const email = String(req.email || '').trim();
@@ -15,7 +15,8 @@ function actionAddLead_(req, ctx) {
   if (!name) throw apiError_('BAD_REQUEST', 'חסר שם');
   if (digits_(phone).length < 9) throw apiError_('BAD_REQUEST', 'מספר טלפון לא תקין');
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw apiError_('BAD_REQUEST', 'כתובת מייל לא תקינה');
-  const who = (ctx.cfg.names && ctx.cfg.names[ctx.email]) || USER_NAMES_BY_ROLE_[ctx.realRole] || ctx.email;
+  // opt.who – רק מקריאה פנימית (הפניית מאמן של נדב, 14/12/2026); מהאפליקציה מגיעים רק req, ctx
+  const who = (opt && opt.who) || (ctx.cfg.names && ctx.cfg.names[ctx.email]) || USER_NAMES_BY_ROLE_[ctx.realRole] || ctx.email;
 
   // בדיקת כפילות לפי טלפון (מול הרשימה העדכנית)
   if (!req.force) {

@@ -260,7 +260,10 @@ function actionCoachMentor_(req, ctx) {
   });
   CacheService.getScriptCache().removeAll(['coach_v1', TRAINER_CACHE_]);
   // שויך עכשיו לנדב (ולא היה שלו קודם) → התראה לנדב (14/12/2026)
-  if (mentor === 'נדב' && prev !== 'נדב') notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + name, text: 'הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
+  if (mentor === 'נדב' && prev !== 'נדב') {
+    trainerCallAdd_(name, 'שינוי מלווה');   // שיחת פתיחה (14/12/2026)
+    notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + name, text: 'לקבוע שיחת פתיחה - הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
+  }
   return { ok: true, mentor: mentor };
 }
 
