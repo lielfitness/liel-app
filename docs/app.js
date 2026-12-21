@@ -557,13 +557,13 @@
         <span class="spacer"></span>
         <a class="icon-btn bell" data-bell href="#/notifs" title="התראות" aria-label="התראות" style="text-decoration:none" ${isTrainer() ? 'hidden' : ''}>🔔<span class="badge" ${state.unread ? '' : 'hidden'}>${state.unread}</span></a>
         <a class="icon-btn" data-alerts href="#/zooms" title="זומים לשיוך" style="text-decoration:none" ${state.alertsCount ? '' : 'hidden'}>📅<span class="badge">${state.alertsCount}</span></a>
-        ${state.realRole === 'admin' && !state.viewAs ? `<button class="icon-btn" data-act="viewas-on" data-viewas="leads" title="תצוגה כמו שי" style="font-size:14px">👁 כמו שי</button><button class="icon-btn" data-act="viewas-on" data-viewas="trainer" title="תצוגה כמו נדב" style="font-size:14px">👁 כמו נדב</button>` : ''}
+        ${state.realRole === 'admin' && !state.viewAs ? `<span class="imp-wrap"><button class="icon-btn" data-act="imp" aria-haspopup="true" title="התחזות - לראות את האפליקציה כמו מישהו מהצוות" style="font-size:14px">👁 התחזות ▾</button><div class="imp-menu" hidden>${TEAM.map((t) => `<button type="button" data-act="viewas-on" data-viewas="${t.role}">${esc(t.name)}</button>`).join('')}</div></span>` : ''}
         <button class="icon-btn undo-btn" data-act="undo" aria-label="בטל פעולה אחרונה" title="בטל (פעולה אחרונה)" ${state.undoCount ? '' : 'disabled'} ${isTrainer() ? 'hidden' : ''}>↶</button>
         <button class="icon-btn undo-btn" data-act="redo" aria-label="בצע שוב" title="בצע שוב (מחזיר פעולה שבוטלה)" ${state.redoCount ? '' : 'disabled'} ${isTrainer() ? 'hidden' : ''}>↷</button>
         <button class="icon-btn" data-act="refresh" aria-label="רענון" title="רענון">🔄</button>
         <button class="icon-btn" data-act="logout" aria-label="יציאה" title="יציאה (${esc(state.email)})" style="font-size:14px">יציאה</button>
       </header>
-      ${state.viewAs ? `<div class="viewas-bar"><span>👁 ${state.viewAs === 'trainer' ? 'תצוגה כמו נדב - כך הוא רואה' : 'תצוגה כמו שי - כך היא רואה'} את האפליקציה. שמירות נכתבות באמת לגיליון.</span><button class="btn small secondary" data-act="viewas-off">חזרה לתצוגה שלי</button></div>` : ''}
+      ${state.viewAs ? `<div class="viewas-bar"><span>👁 ${state.viewAs === 'trainer' ? 'מתחזה לנדב - כך הוא רואה' : 'מתחזה לשי - כך היא רואה'} את האפליקציה. שמירות נכתבות באמת לגיליון.</span><button class="btn small secondary" data-act="viewas-off">חזרה לתצוגה שלי</button></div>` : ''}
       <main>${content}</main>
       <nav class="bottomnav">${nav.map(link).join('')}</nav>`;
     $app.querySelector('[data-act="refresh"]').onclick = hardRefresh;
@@ -571,6 +571,14 @@
     $app.querySelector('[data-act="undo"]').onclick = undoLast;
     $app.querySelector('[data-act="redo"]').onclick = redoLast;
     $app.querySelectorAll('[data-act="viewas-on"]').forEach((b) => { b.onclick = () => setViewAs(b.dataset.viewas || 'leads'); });
+    const imp = $app.querySelector('[data-act="imp"]');
+    if (imp) {
+      const menu = imp.nextElementSibling;
+      imp.onclick = (ev) => {
+        ev.stopPropagation(); menu.hidden = !menu.hidden;
+        if (!menu.hidden) setTimeout(() => document.addEventListener('click', function off() { menu.hidden = true; document.removeEventListener('click', off); }), 0);
+      };
+    }
     const vOff = $app.querySelector('[data-act="viewas-off"]');
     if (vOff) vOff.onclick = () => setViewAs('');
     const back = $app.querySelector('[data-act="back"]');
@@ -662,6 +670,8 @@
     });
   }
 
+  // הצוות להתחזות (21/12/2026): כפתור אחד "התחזות" ורשימה. מי שמצטרף לצוות – שורה כאן (והתפקיד שלו בשרת).
+  const TEAM = [{ name: 'שי', role: 'leads' }, { name: 'נדב', role: 'trainer' }];
   async function setViewAs(v) {
     state.viewAs = v;
     if (v) LS.set('lf_viewas', v); else LS.del('lf_viewas');
@@ -843,8 +853,16 @@
   // "החודש" (ליאל בלבד): רק לידים שנכנסו מה-1 בחודש הנוכחי ועד היום – חל על הקבוצות, המונים והרשימה
   // (ליאל בלבד) חודש כניסה: '' = כל החודשים, 'YYYY-MM' = חודש מסוים (נוכחי או קודם). "ממומן" = רק לידים מהפרסום הממומן בפייסבוק.
   // שניהם חלים על כפתורי הסינון, המונים והרשימה.
-  let leadsMonth = LS.get('lf_leads_month') || (LS.get('lf_month_only') === '1' ? isoToday().slice(0, 7) : '');
-  let paidOnly = LS.get('lf_paid_only') === '1';
+  // 21/12/2026: הבחירות לא נשמרות. כל כניסה למסך הלידים (לא חזרה מכרטיס ליד) – כל החודשים, כל המקורות, "פעילים".
+  // מקור: '' = הכל, 'paid' = ממומן, 'organic' = אורגני (כל מה שלא ממומן). אחד בלבד.
+  let leadsMonth = '';
+  let leadsSrc = '';
+  ['lf_leads_month', 'lf_month_only', 'lf_paid_only'].forEach((k) => LS.del(k));
+  function resetLeadsScope() {
+    leadsMonth = ''; leadsSrc = '';
+    if (!state.filterLinked) state.filter = 'active';
+    state.filterLinked = false;
+  }
   const MONTH_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
   function monthLabelHe(ym) { const [y, m] = ym.split('-'); return MONTH_HE[Number(m) - 1] + ' ' + y; }
   /** החודשים שיש בהם לידים (החדש ראשון) + החודש הנוכחי תמיד */
@@ -853,19 +871,20 @@
     (state.leads || []).forEach((l) => { if (l.entry && /^\d{4}-\d{2}/.test(l.entry)) set[l.entry.slice(0, 7)] = 1; });
     return Object.keys(set).sort().reverse();
   }
-  function leadsScoped() { return isAdmin() && (!!leadsMonth || paidOnly); }
+  function leadsScoped() { return isAdmin() && (!!leadsMonth || !!leadsSrc); }
   function baseLeads() {
-    if (!isAdmin() || (!leadsMonth && !paidOnly)) return state.leads;
+    if (!isAdmin() || (!leadsMonth && !leadsSrc)) return state.leads;
     const today = isoToday();
-    return state.leads.filter((l) => (!paidOnly || l.paid) &&
+    return state.leads.filter((l) => (!leadsSrc || (leadsSrc === 'paid' ? !!l.paid : !l.paid)) &&
       (!leadsMonth || (l.entry && l.entry.slice(0, 7) === leadsMonth && l.entry <= today)));
   }
   function bindScopeRow() {
     const rerender = () => { stickyIds = new Set(); const y = window.scrollY; renderLeadsView(); window.scrollTo(0, y); };
     const mp = $app.querySelector('[data-act="leads-month"]');
-    if (mp) mp.onchange = () => { leadsMonth = mp.value; LS.set('lf_leads_month', leadsMonth); LS.del('lf_month_only'); mp.blur(); rerender(); };
-    const po = $app.querySelector('[data-act="paid-only"]');
-    if (po) po.onclick = () => { paidOnly = !paidOnly; LS.set('lf_paid_only', paidOnly ? '1' : '0'); rerender(); };
+    if (mp) mp.onchange = () => { leadsMonth = mp.value; mp.blur(); rerender(); };
+    $app.querySelectorAll('[data-src]').forEach((b) => {
+      b.onclick = () => { leadsSrc = leadsSrc === b.dataset.src ? '' : b.dataset.src; rerender(); };
+    });
   }
   function scopeRowHtml() {
     if (!isAdmin()) return '';
@@ -875,14 +894,45 @@
     const n = leadsScoped() ? baseLeads().length : 0;
     return `<div class="month-toggle-row">
       <label class="chip month-pick ${leadsMonth ? 'on' : ''}"><select data-act="leads-month" aria-label="חודש כניסה">${opts.join('')}</select></label>
-      <button class="chip month-toggle ${paidOnly ? 'on' : ''}" data-act="paid-only" aria-pressed="${paidOnly}">💰 ממומן${paidOnly ? ' ✕' : ''}</button>
+      <button class="chip month-toggle ${leadsSrc === 'paid' ? 'on' : ''}" data-src="paid" aria-pressed="${leadsSrc === 'paid'}">💰 ממומן${leadsSrc === 'paid' ? ' ✕' : ''}</button>
+      <button class="chip month-toggle ${leadsSrc === 'organic' ? 'on' : ''}" data-src="organic" aria-pressed="${leadsSrc === 'organic'}">🌱 אורגני${leadsSrc === 'organic' ? ' ✕' : ''}</button>
       ${leadsScoped() ? `<span class="muted small">${n} לידים</span>` : ''}
     </div>`;
   }
+  // ---------- אחוזי המרה (21/12/2026) ----------
+  // שי: לידים רלוונטיים (כל הסטטוסים חוץ מ"לא רלוונטי") → זום שהתקיים (תוצאת זום נסגר / לא נסגר / ממתין – כמו בשכר שלה).
+  // ליאל: זום שהתקיים עם תוצאה (נסגר / לא נסגר) → נסגר. שני המספרים לפי הלידים שבתצוגה (חודש כניסה + ממומן/אורגני).
+  function convStats(list) {
+    const zr = (l) => String(l.zoomResult || '').trim();
+    const leads = (list || []).filter((l) => !l._pending);
+    const relevant = leads.filter((l) => sk(l) !== 'לא רלוונטי');
+    const held = relevant.filter((l) => ['נסגר', 'לא נסגר', 'ממתין'].includes(zr(l)));
+    const met = leads.filter((l) => ['נסגר', 'לא נסגר'].includes(zr(l)));
+    const closed = met.filter((l) => zr(l) === 'נסגר');
+    return { rel: relevant.length, held: held.length, met: met.length, closed: closed.length };
+  }
+  function pct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
+  function convHtml() {
+    if (!state.leads) return '';
+    if (isAdmin()) {
+      const c = convStats(baseLeads());
+      return `<div class="conv-row">
+        <div class="conv"><span class="conv-k">שי · לידים ← פגישות</span><b class="conv-v">${pct(c.held, c.rel)}</b><span class="muted small">${c.held} מתוך ${c.rel} רלוונטיים</span></div>
+        <div class="conv"><span class="conv-k">ליאל · פגישות ← סגירות</span><b class="conv-v">${pct(c.closed, c.met)}</b><span class="muted small">${c.closed} מתוך ${c.met} פגישות</span></div>
+      </div>`;
+    }
+    // שי: החודש הנוכחי בלבד (לידים שנכנסו החודש)
+    const ym = isoToday().slice(0, 7), today = isoToday();
+    const c = convStats(state.leads.filter((l) => l.entry && l.entry.slice(0, 7) === ym && l.entry <= today));
+    return `<div class="conv-row">
+      <div class="conv"><span class="conv-k">ההמרה שלי החודש · לידים ← פגישות</span><b class="conv-v">${pct(c.held, c.rel)}</b><span class="muted small">${c.held} מתוך ${c.rel} רלוונטיים</span></div>
+    </div>`;
+  }
+
   function leadsListNow() {
     const list = baseLeads().filter((l) => stickyIds.has(l.id) || (matchesFilter(l, state.filter) && matchSearch(l, state.search)));
-    // "לא טופלו": הוותיקים ראשונים – כמו במסך הקודם
-    return list.sort(state.filter === 'untreated' ? (a, b) => (a.lastActivity || 0) - (b.lastActivity || 0) : sortNewest);
+    // 21/12/2026: גם "לא טופלו" – מהחדש לישן (לפי תאריך כניסה)
+    return list.sort(sortNewest);
   }
   function chipsHtml() {
     const statuses = state.meta.statuses;
@@ -925,6 +975,7 @@
     if (c) c.innerHTML = chipsHtml();
     const sr = document.getElementById('scope-row');
     if (sr && !sr.contains(document.activeElement)) { sr.innerHTML = scopeRowHtml(); bindScopeRow(); }
+    const cv = document.getElementById('conv'); if (cv) cv.innerHTML = convHtml();
     drawResults();
   }
 
@@ -936,6 +987,7 @@
     stickyIds = new Set();
 
     shell('לידים', `
+      <div id="conv">${convHtml()}</div>
       <div class="row search-row">
         <input class="search grow" type="search" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(state.search)}" id="q" autocomplete="off">
         <button class="btn add-lead" data-act="add-lead">＋ ליד</button>
@@ -1903,8 +1955,7 @@
 
   let untreatedQ = '';
   function renderUntreated() {
-    const all = state.leads.filter((l) => l.untreated)
-      .sort((a, b) => (a.lastActivity || 0) - (b.lastActivity || 0));
+    const all = state.leads.filter((l) => l.untreated).sort(sortNewest);   // מהחדש לישן (21/12/2026)
     const listHtml = () => {
       const list = all.filter((l) => matchSearch(l, untreatedQ));
       return leadCardsHtml(list, { idle: true, empty: untreatedQ ? 'לא נמצא ליד כזה ברשימה' : 'אין לידים שמחכים - כל הכבוד! 🎉' });
@@ -2489,7 +2540,7 @@
     const low = $app.querySelector('[data-low]');
     if (low) low.addEventListener('click', () => { coachFilter = 'low'; });
     $app.querySelectorAll('[data-filter]').forEach((a) => {
-      a.addEventListener('click', () => { state.filter = a.dataset.filter; LS.set('lf_filter', state.filter); });
+      a.addEventListener('click', () => { state.filter = a.dataset.filter; state.filterLinked = true; LS.set('lf_filter', state.filter); });
     });
   }
 
@@ -3079,7 +3130,6 @@
         <button class="btn small secondary" data-act="add-expense">＋ הוצאה ידנית</button>
       </div>
       ${added.length ? `<div class="mlist">${added.map((a) => `<div class="card mrow decided"><div class="grow small">נוספה ${a.kind === 'exp' ? 'הוצאה' : 'הכנסה'} ידנית: <b>${esc(a.desc)}</b> · ${money(a.amount)}${a.pending ? ' · שומר…' : ''}</div>${a.pending ? '' : `<button class="btn small ghost" data-unadd="${esc(a.id)}">↶ ביטול</button>`}</div>`).join('')}</div>` : ''}
-      ${remSectionHtml(d)}
       <div class="section-title" style="margin:14px 0 6px">לבדיקה (${review.length})</div>
       ${(d.review || []).filter((r) => !decided[r.id] || decided[r.id].pending || undoLive('dec', r.id)).length ? `<div class="mlist">${(d.review || []).filter((r) => !decided[r.id] || decided[r.id].pending || undoLive('dec', r.id)).map((r) => {
         const dc = decided[r.id];
@@ -4309,6 +4359,7 @@
       <button class="btn" data-act="t-refer" style="width:100%;margin-bottom:10px">➕ הפניית מאמן</button>
       <div class="section-title">סרטוני עדות · ${ils(r.video)} לסרטון</div>
       <button class="btn" data-act="t-video" style="width:100%;margin-bottom:10px">🎬 העלאת סרטון עדות</button>
+      <button class="btn secondary" data-act="t-guide" style="width:100%;margin-bottom:10px">📝 הנחיות לסרטון עדות</button>
       ${vUndo}
       ${vids.length ? `<div class="mlist">${vids.map((v) => `
         <div class="card mrow ${v.cancelled ? 'decided' : ''}">
@@ -4322,6 +4373,7 @@
         : '<div class="card muted small">עוד אין הפניות. מאמן שנקלט עם "מקור: הפנייה נדב" יופיע כאן, ו-' + ils(r.referral) + ' ייכנסו לחודש הקליטה.</div>'}`);
     $app.querySelector('[data-act="t-refer"]').onclick = openTRefer;   // עבר מ"המאמנים שלי" (14/12/2026)
     $app.querySelector('[data-act="t-video"]').onclick = () => openTVideo(d);
+    $app.querySelector('[data-act="t-guide"]').onclick = openTGuide;
     $app.querySelectorAll('[data-vhide]').forEach((b) => {
       const v = vids.find((x) => x.id === b.dataset.vhide);
       b.onclick = () => tDecide('video|' + v.id, 'נוקה: סרטון מ-' + v.date, () => api('trainerVideo', { hide: v.id }), () => api('trainerVideo', { hide: v.id, unhide: true }));
@@ -4337,6 +4389,24 @@
    * סרטון עדות (14/12/2026): נבחר מהטלפון ועולה לתיקייה "עדויות מאמנים - צוות" בדרייב של ליאל. רק אחרי שעלה עד הסוף – נרשם הבונוס.
    * העלאה בחלקים: קודם ישר לדרייב (מהיר); אם הדפדפן חוסם – כל חלק עובר דרך השרת (איטי יותר, עובד תמיד).
    */
+  // הנחיות לסרטון עדות (21/12/2026) – הטקסט של ליאל, מילה במילה
+  const T_GUIDE = [
+    'מה היה המצב לפני שהגעת לליווי? איך הרגשת?',
+    'מה היה הרגע שהבנת שאתה צריך גורם חיצוני שיעזור לך (הקש ששבר את גב הגמל)',
+    'מה ניסית לפני שהגעת אליי (למשל קריאה/למידה מהאינטרנט)',
+    'מה המצב עכשיו ביחס ללפני הליווי? איך זה גורם לך להרגיש?',
+    'מה היית אומר לחבר שחושש להתחיל גם ליווי?',
+    'מה אתה חושב שבליווי הכי עזר לך להגיע לתוצאה הזאת?',
+  ];
+  function openTGuide() {
+    const text = T_GUIDE.map((q, i) => (i + 1) + '. ' + q).join('\n');
+    const sh = openSheet(`
+      <div class="row"><b class="grow">הנחיות לסרטון עדות</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <ol class="t-guide">${T_GUIDE.map((q) => `<li>${esc(q)}</li>`).join('')}</ol>
+      <button class="btn" data-copy style="width:100%;margin-top:6px">העתק</button>`);
+    const b = sh.el.querySelector('[data-copy]');
+    b.onclick = () => copyText(text, b);
+  }
   function openTVideo(d) {
     const names = d.coachNames || [], r = d.rates;
     const sh = openSheet(`
@@ -4753,6 +4823,7 @@
   }
 
   // ---------- נתב ----------
+  let lastRoutePage = null;
   function route() {
     navSeq++;
     if (!state.session) return renderLogin();
@@ -4761,7 +4832,10 @@
     const page = parts[0];
     // נדב: רק 4 המסכים שלו
     if (isTrainer()) return ['tpay', 'tcoach', 'tbonus'].includes(page) ? viewTrainer(page) : location.replace('#/tcoach');
+    const fromPage = lastRoutePage; lastRoutePage = page;
     if (page === 'home' && isAdmin()) return viewHome();
+    // כניסה למסך הלידים ממסך אחר / פתיחת האפליקציה (לא חזרה מכרטיס ליד) → ברירת המחדל (ליאל)
+    if (page === 'leads' && isAdmin() && fromPage !== 'leads' && fromPage !== 'lead') resetLeadsScope();
     if (page === 'leads') return viewLeads();
     if (page === 'lead' && parts[1]) return viewLead(decodeURIComponent(parts[1]));
     if (page === 'untreated') return viewUntreated();

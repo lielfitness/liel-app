@@ -616,3 +616,19 @@ details.rem-cat[open] .rem-caret { transform: rotate(90deg); }
 .tprog span { display: block; height: 100%; background: var(--brand); border-radius: 6px; }
 .empty-card { text-align: center; color: var(--muted); padding: 28px 16px; line-height: 1.6; }
 .pill.mentor-pill { background: var(--brand-soft); color: var(--brand-dark); font-size: 11px; }
+
+/* אחוזי המרה בראש מסך הלידים (21/12/2026) */
+.conv-row { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.conv { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.conv-k { font-size: 13px; color: var(--muted); }
+.conv-v { font-size: 20px; color: var(--brand, #004f99); }
+
+/* התחזות - רשימת צוות (21/12/2026) */
+.imp-wrap { position: relative; display: inline-flex; }
+.imp-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; min-width: 120px; display: flex; flex-direction: column; }
+.imp-menu[hidden] { display: none; }
+.imp-menu button { background: none; border: 0; text-align: start; font: inherit; color: var(--ink); padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.imp-menu button:hover { background: var(--brand-soft); }
+/* הנחיות לסרטון עדות */
+.t-guide { margin: 10px 0; padding-inline-start: 22px; line-height: 1.6; }
+.t-guide li { margin-bottom: 6px; }
