@@ -547,6 +547,9 @@ function watchNewLeadsCore_(t0) {
   writeJsonProp_(WATCH_PROP_, { sig: sig, keys: keep, lastRow: newLast, fullAt: Date.now(), upd: upd });
   WATCH_SUB_.write = Date.now() - tWrite;
   const todo = fresh.filter(function (l, i) { return claims[i] === true; });
+  // 21/12/2026: ליד שנכנס בלי סטטוס (טופס הלידים של פייסבוק – לא עובר דרך Make): סטטוס "ליד חדש" + הודעה בטלגרם.
+  // לידים מהאתר נכנסים כבר עם "ליד חדש" (וההודעה שלהם יוצאת מ-Make), לכן לא נוגעים בהם.
+  try { step_('noStatus', function () { newLeadsNoStatus_(cfg, fresh); }); } catch (e) { console.warn('noStatus: ' + e); }
   const tNotify = Date.now();
   if (todo.length > 5) {
     notify_('lead_new', { title: '🎯 ' + todo.length + ' לידים חדשים', link: '#/leads' });
@@ -557,6 +560,32 @@ function watchNewLeadsCore_(t0) {
   if (fresh.length) invalidateLeads_();
   watchStats_(t0, true);
   pruneNotifs_();
+}
+
+/** ליד חדש בלי סטטוס: כותב "ליד חדש" בעמודת הסטטוס ושולח הודעה לבוט הלידים בטלגרם (ליאל + שי). פעם אחת לליד. */
+function newLeadsNoStatus_(cfg, fresh) {
+  // רק ליד בלי סטטוס וגם בלי "מקור הגעה" (T) – לידים מהאתר נכנסים עם שניהם דרך Make, וכך לא תצא עליהם הודעה כפולה
+  const list = (fresh || []).filter(function (l) { return !String(l.status || '').trim() && !String(l.source || '').trim(); });
+  if (!list.length) return;
+  const sh = leadsSheet_(cfg);
+  const cache = CacheService.getScriptCache();
+  const appUrl = String(cfg.appUrl || '').replace(/\/?$/, '/');
+  list.forEach(function (l) {
+    // בודקים שהשורה עדיין של אותו ליד ושעדיין אין סטטוס (אולי מיינו / מישהו כבר סימן)
+    const cur = sh.getRange(l.row, 1, 1, COL_.status).getDisplayValues()[0];
+    if (phoneKey_(cur[COL_.phone - 1]) !== phoneKey_(l.phone) || String(cur[COL_.name - 1]).trim() !== String(l.name || '').trim()) return;
+    if (!String(cur[COL_.status - 1]).trim()) sh.getRange(l.row, COL_.status).setValue('ליד חדש');
+    const tk = 'tgl:' + watchKey_(l);
+    if (cache.get(tk)) return;
+    cache.put(tk, '1', 6 * 3600);
+    const via = String(l.medium || '').toLowerCase() === 'lead_form' ? 'טופס לידים בפייסבוק' : l.paid ? 'פרסום ממומן' : 'ליד חדש בגיליון';
+    try {
+      sendTelegramLeads_('🆕 <b>ליד חדש</b> (' + esc_(via) + ')\n' + esc_(l.name || '') + '\n' + esc_(l.phone || '') +
+        (l.email ? '\n' + esc_(l.email) : '') + (l.cert ? '\nהסמכה: ' + esc_(String(l.cert).replace(/_/g, ' ')) : ''),
+        [{ text: 'פתח כרטיס ליד', url: appUrl + '#/lead/' + l.id }]);
+    } catch (e) { console.warn('telegram: ' + e); }
+  });
+  invalidateLeads_();
 }
 
 function watchSig_(cfg, lastRow) {

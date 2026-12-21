@@ -128,11 +128,17 @@ function readLeads_(cfg) {
   const vals = rng.getValues();
   const disp = rng.getDisplayValues();
   const leads = [];
+  const seenIds = {};
   let prevEntry = null;
   for (let i = 0; i < vals.length; i++) {
     const lead = buildLead_(i + 2, vals[i], disp[i], prevEntry, upCol, ex.shaiNotes);
     if (!lead) continue;
     if (lead._entryDate) prevEntry = lead._entryDate;
+    // 21/12/2026: ליד שנכנס פעמיים (אותו תאריך, טלפון ומייל) קיבל את אותו מזהה, ושמירה בכרטיס אחד נכתבה/הוצגה בשני.
+    // מהשורה השנייה והלאה – מזהה עם סיומת (‎-2, ‎-3), כך שכל שורה נשמרת בנפרד.
+    const n = (seenIds[lead.id] || 0) + 1;
+    seenIds[lead.id] = n;
+    if (n > 1) lead.id = lead.id + '-' + n;
     leads.push(lead);
   }
   return { sh: sh, upCol: upCol, ex: ex, leads: leads };
@@ -158,7 +164,8 @@ function buildLead_(row, v, d, prevEntry, upCol, shaiCol) {
   });
   const status = g(COL_.status);
   // "ממומן" = הגיע מהפרסום הממומן בפייסבוק: utm_source=facebook ו-utm_medium=paid, או "מקור הגעה" = פייסבוק
-  const paid = (g(COL_.utmSource).toLowerCase() === 'facebook' && g(COL_.utmMedium).toLowerCase() === 'paid') ||
+  // 21/12/2026: גם טופס הלידים של פייסבוק (utm_medium=lead_form) נחשב ממומן
+  const paid = (g(COL_.utmSource).toLowerCase() === 'facebook' && ['paid', 'lead_form'].indexOf(g(COL_.utmMedium).toLowerCase()) >= 0) ||
     g(COL_.source).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim() === 'פייסבוק';
   const calls = CALL_COLS_.filter(function (c) { return g(c); }).length;
   const was = WA_COLS_.filter(function (c) { return g(c); }).length;
@@ -180,6 +187,7 @@ function buildLead_(row, v, d, prevEntry, upCol, shaiCol) {
     lastActivity: last,
     untreated: UNTREATED_STATUSES_.indexOf(canonicalStatus_(status)) >= 0 && (!last || Date.now() - last > UNTREATED_MS_),
     paid: paid ? 1 : 0,
+    medium: g(COL_.utmMedium),
     _entryDate: entry,
   };
 }
@@ -305,7 +313,7 @@ function leadAfterWrite_(cfg, loc) {
   const raw = loc.lead._raw;
   if (raw) {
     const l = buildLead_(loc.lead.row, raw.v, raw.d, raw.prev, raw.ex.updated, raw.ex.shaiNotes);
-    if (l) return publicLead_(l);
+    if (l) { l.id = loc.lead.id; return publicLead_(l); }   // מזהה עם סיומת (ליד כפול) נשמר
   }
   return rereadLead_(cfg, loc.lead.id, loc.lead.row);
 }
@@ -376,7 +384,7 @@ function rereadLead_(cfg, id, row) {
 
 // ---------- מטמון בשרת (CacheService) לרשימת הלידים ----------
 // נשמר ל-45 שניות, ומתרוקן בכל כתיבה מהאפליקציה ובכל עריכה ידנית בגיליון.
-const LEADS_CACHE_KEY_ = 'leads_v5';   // v5: + paid (2026-11-06)
+const LEADS_CACHE_KEY_ = 'leads_v6';   // v5: + paid (2026-11-06); v6: מזהה ייחודי לליד כפול + lead_form ממומן (2026-12-21)
 const LEADS_CACHE_SEC_ = 120;
 
 function cachedLeads_(cfg) {
