@@ -103,6 +103,7 @@ function actionCoaches_(req, ctx) {
     tracks: onbTracks_(),
     gap: coachGapView_(),
     count: coachCount_(),
+    meet: meetCount_(d.meetings, ctx.cfg.meetCount),
     lastRun: d.lastRun,
     lastReport: readJsonProp_('MEET_REPORT', null),
   };

@@ -2599,6 +2599,14 @@
     </div>`;
   }
   let lastReportOpen = false;   // "דוח פגישות אחרון" – נשאר פתוח כשהמסך מתעדכן
+  /** מונה הפגישות (מהשרת): הפגישות של ליאל, ומתחת "פגישות צוות" (נדב) בנפרד */
+  function meetCountHtml(m) {
+    if (!m) return '';
+    if (m.error) return `<div class="small coach-count" style="color:var(--warn)">⚠️ ${esc(m.error)}</div>`;
+    return [['פגישות ליווי', m.mine], ['פגישות צוות', m.team]]
+      .map(([t, n]) => `<div class="muted small coach-count">${t} - <b>${Number(n).toLocaleString('he-IL')}</b></div>`).join('');
+  }
+
   function renderCoaches(d) {
     const late = (d.late || []).filter((m) => !lateUndo[m.id]);   // מה שנוקה כאן – לא חוזר גם אם הגיעה רשימה ישנה
     const open = late.filter((m) => m.charged === 'לא' && !m.mark);
@@ -2637,7 +2645,7 @@
         </div>`).join('')}</div>` : (Object.keys(lateUndo).some((id) => undoLive('late', id)) ? '' : '<div class="card muted">אין ביטולים מאוחרים</div>')}
       ${gapSectionHtml(d)}
       <div class="row" style="margin:16px 0 6px;align-items:center;flex-wrap:wrap;gap:6px">
-        <div class="grow"><div class="section-title" style="margin:0">מאמנים בליווי</div>${d.count ? (d.count.error ? `<div class="small coach-count" style="color:var(--warn)">⚠️ ${esc(d.count.error)}</div>` : `<div class="muted small coach-count">מאמנים ובוגרי ליווי - <b>${d.count.total}</b></div>`) : ''}</div>
+        <div class="grow"><div class="section-title" style="margin:0">מאמנים בליווי</div>${d.count ? (d.count.error ? `<div class="small coach-count" style="color:var(--warn)">⚠️ ${esc(d.count.error)}</div>` : `<div class="muted small coach-count">מאמנים ובוגרי ליווי - <b>${d.count.total}</b></div>`) : ''}${meetCountHtml(d.meet)}</div>
         <div class="chips" style="margin:0">${COACH_FILTERS.map((x) => `<button class="chip ${coachFilter === x.k ? 'on' : ''}" data-cf="${x.k}">${x.t}<span class="n">${(d.coaches || []).filter(x.f).length}</span></button>`).join('')}</div>
       </div>
       <div class="mlist">${list.length ? list.map((c) => `
