@@ -1,6 +1,6 @@
 // Service worker: רשת קודם (כדי שעדכונים יופיעו מיד), מטמון רק כגיבוי לקבצי האתר.
 // לא נוגע בקריאות ל-API (POST) ולא בגוגל. מציג גם התראות Push (Firebase שולח, אנחנו מציגים).
-const CACHE = 'lf-shell-v100';
+const CACHE = 'lf-shell-v101';
 
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -54,6 +54,15 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const data = e.notification.data || {};
   const link = data.link && data.link.charAt(0) === '#' ? data.link : '#/notifs';
+  // פידבקים בכתב (23/12/2026): נפתחת התיקייה בדרייב. רק כתובות של Google Drive; אם הטלפון חוסם – נפתח הפעמון.
+  if (/^https:\/\/drive\.google\.com\//.test(data.link || '')) {
+    e.waitUntil(Promise.all([
+      self.clients.openWindow(data.link).catch(() => self.clients.openWindow(self.registration.scope + '#/notifs')),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        .then((cs) => cs.forEach((c) => c.postMessage({ type: 'open', id: data.id }))),   // רק סימון כנקרא
+    ]));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     const c = cs.find((x) => x.url.indexOf(self.registration.scope) === 0);
     if (c) {

@@ -4375,6 +4375,8 @@
           ${v.canUndo ? `<button class="btn small ghost" data-vundo="${esc(v.id)}">ביטול</button>` : ''}
           ${v.cancelled ? `<button class="btn small ghost" data-vhide="${esc(v.id)}">נקה</button>` : ''}
         </div>`).join('')}</div>` : '<div class="card muted small">עוד לא העלית סרטונים. כל סרטון שעולה נכנס מיד לשכר של החודש.</div>'}
+      <div class="section-title">פידבקים בכתב</div>
+      <button class="btn" data-act="t-feedback" style="width:100%;margin-bottom:10px">💬 העלאת פידבקים בכתב</button>
       <div class="section-title">הפניות · ${ils(r.referral)} למאמן שנקלט</div>
       ${refs.length ? `<div class="mlist">${refs.map((x) => `
         <div class="card mrow"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">נקלט ב-${esc(x.date)}</div></div><span class="pill">${ils(r.referral)}</span></div>`).join('')}</div>`
@@ -4382,6 +4384,7 @@
     $app.querySelector('[data-act="t-refer"]').onclick = openTRefer;   // עבר מ"המאמנים שלי" (14/12/2026)
     $app.querySelector('[data-act="t-video"]').onclick = () => openTVideo(d);
     $app.querySelector('[data-act="t-guide"]').onclick = openTGuide;
+    $app.querySelector('[data-act="t-feedback"]').onclick = openTFeedback;
     $app.querySelectorAll('[data-vhide]').forEach((b) => {
       const v = vids.find((x) => x.id === b.dataset.vhide);
       b.onclick = () => tDecide('video|' + v.id, 'נוקה: סרטון מ-' + v.date, () => api('trainerVideo', { hide: v.id }), () => api('trainerVideo', { hide: v.id, unhide: true }));
@@ -4475,6 +4478,57 @@
       }
     }
     throw new Error('ההעלאה לא הסתיימה');
+  }
+
+  /**
+   * פידבקים בכתב (23/12/2026): תמונה אחת או כמה → "עדויות בכתב - צוות" בדרייב. בלי תשלום, לא קשור לבונוסים.
+   * תמונה שלא עלתה – האחרות ממשיכות, ו"לנסות שוב" שולח רק את מה שחסר (אותו מזהה – בלי כפילויות).
+   */
+  function openTFeedback() {
+    const MAX = 30, MAX_MB = 20;
+    const sh = openSheet(`
+      <div class="row"><b class="grow">פידבקים בכתב</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="field"><label for="tf-files">התמונות (אפשר לבחור כמה ביחד)</label><input id="tf-files" type="file" accept="image/*" multiple></div>
+      <div id="tf-prog" hidden><div class="tprog"><span id="tf-bar" style="width:0%"></span></div><div class="small muted" id="tf-txt"></div></div>
+      <div class="muted small">צילומי מסך של עדויות, הודעות ממתאמנים וכדומה. לא לסגור את האפליקציה בזמן ההעלאה.</div>
+      <div class="notice small" id="tf-warn" hidden></div>
+      <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>העלאה</button><button class="btn ghost" data-x>ביטול</button></div>`);
+    const $ = (q) => sh.el.querySelector(q);
+    const input = $('#tf-files'), btn = $('[data-ok]');
+    const bad = (m) => { const w = $('#tf-warn'); w.hidden = false; w.textContent = m; };
+    const imgs = (n) => (n === 1 ? 'תמונה אחת' : n + ' תמונות');
+    const EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', gif: 'image/gif' };
+    const typeOf = (f) => f.type || EXT[(f.name.split('.').pop() || '').toLowerCase()] || '';
+    const b64 = (f) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(new Error('לא הצלחתי לקרוא את התמונה')); fr.readAsDataURL(f); });
+    let batch = '', done = {};
+    input.onchange = () => { batch = ''; done = {}; btn.textContent = 'העלאה'; $('#tf-warn').hidden = true; $('#tf-prog').hidden = true; };
+    btn.onclick = async () => {
+      const files = Array.from(input.files);
+      if (!files.length) return bad('בחרו תמונות');
+      if (files.length > MAX) return bad('אפשר עד ' + MAX + ' תמונות בפעם אחת');
+      if (files.some((f) => !/^image\//.test(typeOf(f)))) return bad('אפשר להעלות רק תמונות');
+      if (files.some((f) => f.size > MAX_MB * 1024 * 1024)) return bad('יש תמונה שגדולה מ-' + MAX_MB + 'MB');
+      batch = batch || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).padEnd(10, '0');
+      btn.disabled = input.disabled = true; btn.textContent = 'מעלה…'; $('#tf-warn').hidden = true; $('#tf-prog').hidden = false;
+      let err = null;
+      for (let i = 0; i < files.length; i++) {
+        $('#tf-bar').style.width = Math.round(i / files.length * 100) + '%';
+        $('#tf-txt').textContent = 'מעלה תמונה ' + (i + 1) + ' מתוך ' + files.length + '…';
+        if (done[i]) continue;
+        try {
+          const p = { batch, i, type: typeOf(files[i]), data: await b64(files[i]) };
+          await api('trainerFeedbackAdd', p).catch((e) => { if (e.code && e.code !== 'BUSY') throw e; return new Promise((ok) => setTimeout(ok, 2000)).then(() => api('trainerFeedbackAdd', p)); });
+          done[i] = 1;
+        } catch (e) { err = e; }
+      }
+      const n = Object.keys(done).length;
+      $('#tf-bar').style.width = Math.round(n / files.length * 100) + '%';
+      $('#tf-txt').textContent = 'עלו ' + n + ' מתוך ' + files.length;
+      if (n) await api('trainerFeedbackDone', { batch }).catch(() => {});   // נכשל → השרת שולח לבד אחרי כמה דקות
+      if (!err) { sh.close(); toast('✓ ' + (n === 1 ? 'התמונה עלתה' : imgs(n) + ' עלו')); return; }
+      btn.disabled = input.disabled = false; btn.textContent = 'לנסות שוב';
+      bad((n ? 'עלו ' + n + ' מתוך ' + files.length + '. ' : '') + 'לא הכל עלה: ' + err.message);
+    };
   }
 
   // ---------- מסך נסתר: בדיקות מערכת ----------
@@ -4618,7 +4672,7 @@
         ${d.unread ? '<button class="btn small secondary" data-act="read-all">סימון הכל כנקרא</button>' : ''}
       </div>
       ${items.length ? `<div class="mlist">${items.map((n) => n.type === 'onboard' ? onbNotifHtml(n) : n.type === 'meetings_run' ? meetingsNotifHtml(n) : `
-        <a class="card mrow notif ${n.read ? '' : 'unread'}" href="${esc(n.link || '#/notifs')}" data-nid="${esc(n.id)}">
+        <a class="card mrow notif ${n.read ? '' : 'unread'}" href="${esc(n.link || '#/notifs')}" ${/^https:\/\/drive\.google\.com\//.test(n.link || '') ? 'target="_blank" rel="noopener"' : ''} data-nid="${esc(n.id)}">
           <div class="grow"><b>${esc(n.title)}</b><div>${esc(n.body)}</div></div>
           <span class="muted small">${esc(relTime(n.at))}</span>
         </a>`).join('')}</div>` : '<div class="empty">אין התראות עדיין</div>'}

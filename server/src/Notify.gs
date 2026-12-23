@@ -35,6 +35,8 @@ const NOTIF_TYPES_ = {
   trainer_coach:  { label: 'מאמן חדש שויך אליך',      icon: '🤝', roles: ['trainer'] },
   // ליאל בלבד: נדב העלה סרטון עדות (14/12/2026)
   video_new:      { label: 'סרטון עדות חדש',          icon: '🎬', roles: ['admin'] },
+  // ליאל בלבד: נדב העלה פידבקים בכתב (23/12/2026)
+  written_feedback: { label: 'פידבקים בכתב',          icon: '💬', roles: ['admin'] },
 };
 const SYS_TABS_ = {
   notif:    { name: 'התראות',  head: ['מזהה', 'זמן', 'זמן (טקסט)', 'משתמש', 'סוג', 'כותרת', 'פרטים', 'קישור', 'נקרא'] },
@@ -423,6 +425,7 @@ function watchNewLeads() {
     if (due.five || due.onb) step_('onboard', pollOnboard_);
     // פופ-אפ קליטה: מגיע מיד מהטופס (onbPing). כאן רק גיבוי – כל 5 דק׳ (27/11/2026)
     if (due.five) step_('onbPopup', onbPopupScan_);
+    if (due.five) step_('feedback', feedbackSweep_);
     if (due.ten) step_('perf', flushPerf_);
     step_('reminders', remWatch_);
     // לידים חדשים: כל 2 דק׳ ביום (בלילה ממילא כל 10) – 27/11/2026
@@ -800,8 +803,8 @@ function prunePushLog_() {
   if (n) d.sh.deleteRows(2, n);
 }
 /**
- * התראה בפעמון בלבד, רק למנהלים: Push של משתמש נכשל / המכשיר נמחק / אין לו טלפון רשום.
- * לכל היותר פעם ביום לכל משתמש (ולכל סוג בעיה). לא שולחת Push – כדי שלא תהיה לולאה.
+ * התראה למנהלים (פעמון + Push, 23/12/2026): Push של משתמש נכשל / המכשיר נמחק / אין לו טלפון רשום.
+ * לכל היותר פעם ביום לכל משתמש (ולכל סוג בעיה). ה-Push שנכשל הוא של המנהל עצמו → בפעמון בלבד, כדי שלא תהיה לולאה.
  */
 function pushAlertAdmin_(email, kind, what, text) {
   try {
@@ -814,9 +817,9 @@ function pushAlertAdmin_(email, kind, what, text) {
     Object.keys(seen).forEach(function (k) { if (seen[k] !== day) delete seen[k]; });
     props.setProperty('PUSH_ALERT_DAY', JSON.stringify(seen));
     const cfg = getConfig_();
-    const who = (cfg.names && cfg.names[email]) || (typeof USER_NAMES_BY_ROLE_ !== 'undefined' && USER_NAMES_BY_ROLE_[cfg.users[email]]) || email.split('@')[0];
+    const who = (cfg.names && cfg.names[email]) || (typeof USER_NAMES_BY_ROLE_ !== 'undefined' && USER_NAMES_BY_ROLE_[cfg.users[email]]) || (cfg.users[email] === 'trainer' ? TRAINER_NAME_ : '') || email.split('@')[0];
     Object.keys(cfg.users).filter(function (e) { return cfg.users[e] === 'admin'; }).forEach(function (admin) {
-      notify_('system', { title: '⚠️ ' + what + ' - ' + who, text: text, link: '#/notifs' }, { only: admin, noPush: true });
+      notify_('system', { title: '⚠️ ' + what + ' - ' + who, text: text, link: '#/notifs' }, { only: admin, noPush: admin === email });
     });
   } catch (e) { console.warn('pushAlertAdmin: ' + e); }
 }
@@ -898,10 +901,7 @@ function onbPing_(req) {
   if (!r) { onbTiming_(rid, { sent: sent, ping: t, via: 'אין עדיין שורת סטטוס - הגיבוי יטפל' }); return { result: 'ok' }; }
   // 3. מסמנים "טופלה" + הפופ-אפ (מאפיינים בלבד, בלי גיליונות) – לפני ה-Push, כדי שהאפליקציה תמצא אותו מיד
   tt = Date.now();
-  const props = PropertiesService.getScriptProperties();
-  const seen = JSON.parse(props.getProperty('ONB_POP_SEEN') || '[]');
-  seen.push(rid);
-  props.setProperty('ONB_POP_SEEN', JSON.stringify(seen.slice(-200)));
+  if (!onbClaim_(rid)) { onbTiming_(rid, { ping: t, via: 'התעלמות: כבר טופלה' }); return { result: 'ignored' }; }   // הגיבוי הספיק קודם – הוא כבר שלח
   const it = onbItem_(r);
   writeJsonProp_('ONB_POPUPS', readJsonProp_('ONB_POPUPS', []).concat([it.pop]).slice(-10));
   ph.state = Date.now() - tt;

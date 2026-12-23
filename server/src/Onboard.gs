@@ -147,7 +147,7 @@ function pollOnboard_() {
     const r = rows.filter(function (x) { return x.rid === p.rid; })[0];
     if (!r) {
       if (Date.now() - p.at < 15 * 60000) { keep.push(p); return; }
-      notify_('onboard', { title: '⚠️ קליטה של ' + p.name + ' - לא התקבלה תשובה מהטופס', text: 'בדקו בטלגרם / בגיליון התשובות', link: onbLink_(p.rid) }, { noQuiet: true, noPush: true, replaceLink: true });
+      notify_('onboard', { title: '⚠️ קליטה של ' + p.name + ' - לא התקבלה תשובה מהטופס', text: 'בדקו בטלגרם / בגיליון התשובות', link: onbLink_(p.rid) }, { noQuiet: true, replaceLink: true });   // עם Push (23/12/2026)
       return;
     }
     // מספר פגישות שונה מברירת המחדל של המסלול → מעדכנים C ו-D בתפעול (רק אם הסקריפט הוסיף עכשיו שורה חדשה)
@@ -155,6 +155,9 @@ function pollOnboard_() {
     if (!r.test && !r.failed.length && p.n && p.n !== ONB_DEFAULT_[p.track] && /^נוסף/.test(r.steps[4].value)) {
       try { note = onbSetPackage_(p.email, p.n); } catch (e) { note = ' · ⚠️ לא עדכנתי את מספר הפגישות: ' + e.message; }
     }
+    // כשלון: Push אחד בדיוק (23/12/2026). בדרך כלל הוא כבר יצא מ-onbPing_; אם לא – הגיבוי רץ עכשיו ושולח (לא מחכים לסיבוב הבא).
+    // מי שתופס את הקליטה ראשון (onbClaim_) הוא היחיד ששולח, ולכן השורה למטה מעדכנת רק את הפעמון.
+    if (r.failed.length) { try { onbPopupScan_(); } catch (e) { console.warn('onb fail push: ' + e); } }
     const title = r.failed.length ? '⚠️ קליטה של ' + r.name + ' נכשלה בשלב ' + r.failed.join(', ') : '✅ ' + r.name + ' נקלט/ה' + (r.test ? ' (בדיקה)' : '');
     notify_('onboard', { title: title, text: r.test ? 'מצב בדיקה - בלי Wix ובלי קבצים' : (r.track + note), link: onbLink_(p.rid) }, { noQuiet: true, noPush: true, replaceLink: true });
     if (r.test) { try { FormApp.openById(getConfig_().onboardFormId).deleteResponse(p.rid); } catch (e) { /* */ } }
@@ -284,18 +287,28 @@ function onbPopupScan_() {
   const seen = JSON.parse(seenRaw || '[]');
   const fresh = rows.filter(function (r) { return r[1] && seen.indexOf(r[1]) < 0; });
   if (!fresh.length) return;
-  const pops = readJsonProp_('ONB_POPUPS', []);
   fresh.forEach(function (r) {
-    seen.push(r[1]);
+    if (!onbClaim_(r[1])) return;   // onbPing_ תפס אותה בינתיים – כבר נשלח
     const it = onbItem_(r);
-    pops.push(it.pop);
+    writeJsonProp_('ONB_POPUPS', readJsonProp_('ONB_POPUPS', []).concat([it.pop]).slice(-10));
     // Push (גם כשהאפליקציה סגורה); לחיצה פותחת את האפליקציה על הפופ-אפ. אותו קישור כמו התראת הקליטה – שורה אחת בפעמון.
     notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(r[1]) }, { noQuiet: true, replaceLink: true });
     onbTrainerNotify_(r);
     onbTiming_(r[1], { push: Date.now(), name: it.pop.name, via: 'בדיקת גיבוי' });
   });
-  writeJsonProp_('ONB_POPUPS', pops.slice(-10));
-  props.setProperty('ONB_POP_SEEN', JSON.stringify(seen.slice(-200)));
+}
+/** תופס קליטה לשליחה: true רק לראשון (onbPing_ או הגיבוי) – כך יוצא Push אחד בלבד גם כששניהם רצים באותו רגע */
+function onbClaim_(rid) {
+  const lock = LockService.getUserLock();
+  const got = lock.tryLock(5000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const seen = JSON.parse(props.getProperty('ONB_POP_SEEN') || '[]');
+    if (seen.indexOf(rid) >= 0) return false;
+    seen.push(rid);
+    props.setProperty('ONB_POP_SEEN', JSON.stringify(seen.slice(-200)));
+    return true;
+  } finally { if (got) lock.releaseLock(); }
 }
 /** קליטה עם "מלווה: נדב" שנוספה לתפעול → התראה לנדב (14/12/2026). לא בבדיקה, לא כשהמאמן כבר היה קיים.
  *  נקרא פעם אחת לכל שורת סטטוס (מהקריאה המיידית מהטופס או מבדיקת הגיבוי), ובנוסף מוגן מכפילויות לפי מזהה התשובה. */
