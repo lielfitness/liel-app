@@ -732,8 +732,10 @@ function onLeadsEditCore_(e) {
     const lastRow = e.range.getLastRow();
     if (lastRow < first || lastRow - first > 50) return;
     const now = nowStamp_();
-    const vals = [];
-    for (let r = first; r <= lastRow; r++) vals.push([now]);
+    // 25/12/2026: שורה בלי שם, טלפון ומייל (ריקה / נוקתה ביד) לא מקבלת חותמת, וחותמת ישנה שלה מתרוקנת -
+    // אחרת השורה נחשבת "מלאה", והליד הבא נכנס מתחתיה ומשאיר רווח.
+    const vals = sh.getRange(first, COL_.name, lastRow - first + 1, COL_.email - COL_.name + 1).getDisplayValues()
+      .map(function (r) { return [r.some(function (c) { return String(c).trim(); }) ? now : '']; });
     sh.getRange(first, upCol, vals.length, 1).setNumberFormat('dd/MM/yyyy HH:mm').setValues(vals);
 
     if (c1 <= COL_.zoomDate && c2 >= COL_.zoomResult) syncRewardsAfterEdit_(e, first, lastRow);
