@@ -604,6 +604,10 @@ details.rem-cat[open] .rem-caret { transform: rotate(90deg); }
 /* שגיאה – פס רענון במקום מסך ריק (23/11/2026) */
 #err-bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--safe-b, 0px) + 84px); z-index: 200; padding: 14px 16px; border: 0; border-radius: 14px;
   background: #b42318; color: #fff; font: inherit; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+/* לא מכסים שדות (24/12/2026): בתוך חלון – שורה רגילה מעל השדות; בזמן הקלדה במסך – הפס מחכה עד שיוצאים מהשדה */
+#err-bar.in-form { position: static; width: auto; flex-shrink: 0; box-shadow: none; }
+.booking-overlay > #err-bar.in-form { margin: 8px 12px; }
+body:has(#app input:focus, #app textarea:focus, #app select:focus) > #err-bar, body:has(.sheet-backdrop, .booking-overlay) > .update-bar { display: none; }
 /* חלון קביעת הזום: הכותרת עם "סגור ✕" תמיד גלויה */
 .booking-top { flex-shrink: 0; position: sticky; top: 0; z-index: 2; }
 .booking-slow { margin: 8px 12px 0; flex-shrink: 0; }

@@ -148,7 +148,7 @@
       const bar = document.createElement('div');
       bar.className = 'update-bar';
       bar.innerHTML = '<span>גרסה חדשה של האפליקציה</span><button class="btn small">רענן</button>';
-      bar.querySelector('button').onclick = () => location.reload();
+      bar.querySelector('button').onclick = refreshApp;
       document.body.appendChild(bar);
     }).catch(() => {});
   }
@@ -173,16 +173,46 @@
           screen: location.hash.replace(/\/[^/]{6,}/g, '/:id'), msg: String(msg || '').slice(0, 300), where: String(where || '').slice(0, 120), ua: dev }) }).catch(() => {});
     } catch (e) { /* */ }
   }
+  /** רענון ביוזמת המשתמש (פס השגיאה / גרסה חדשה) בלי לאבד טופס פתוח (24/12/2026): "הוספת ליד" נשמר כטיוטה ונפתח שוב; טופס אחר – שואלים קודם */
+  function refreshApp() {
+    let ask = false;
+    try {
+      if (document.getElementById('al-name')) LS.set('lf_reopen', 'add-lead');
+      else {
+        ask = !!document.querySelector('.booking-overlay') || (location.hash.indexOf('#/lead/') === 0 && cardDirty()) ||
+          Array.from(document.querySelectorAll('.sheet-backdrop input, .sheet-backdrop textarea, .sheet-backdrop select')).some((x) =>
+            x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked
+              : x.tagName === 'SELECT' ? x.selectedIndex > 0 && !x.options[x.selectedIndex].defaultSelected : x.value !== x.defaultValue);
+      }
+    } catch (e) { /* הרענון חייב לעבוד גם אחרי קריסה */ }
+    if (ask && !confirm('יש טופס פתוח, ומה שמולא בו ולא נשמר יימחק. לרענן בכל זאת?')) return;
+    location.reload();
+  }
+  /** הפס האדום: כשחלון פתוח – שורה בתוך החלון, מעל השדות (לא צף עליהם). כשהחלון נסגר – חוזר לתחתית המסך. */
+  let errBar = null;
+  function placeErrorBar() {
+    if (!errBar) return;
+    const box = Array.from(document.querySelectorAll('.sheet-backdrop .sheet, .booking-overlay')).pop();
+    const to = box || document.body;
+    if (errBar.parentNode === to) return;
+    errBar.classList.toggle('in-form', !!box);
+    if (box && box.classList.contains('booking-overlay')) box.insertBefore(errBar, box.children[1] || null);
+    else if (box) box.prepend(errBar);
+    else to.appendChild(errBar);
+  }
   function showErrorBar() {
-    if (document.getElementById('err-bar')) return;
-    const bar = document.createElement('button');
+    if (errBar) return;
+    const bar = errBar = document.createElement('button');
     bar.id = 'err-bar'; bar.type = 'button';
     bar.textContent = 'משהו השתבש - לחצי כאן לרענון';
-    bar.onclick = () => location.reload();
-    document.body.appendChild(bar);
+    bar.onclick = refreshApp;
+    placeErrorBar();
+    new MutationObserver(placeErrorBar).observe(document.body, { childList: true });   // חלון נפתח / נסגר
   }
   window.addEventListener('error', (e) => {
     if (!e || !e.message) return;   // שגיאת טעינה של תמונה/סקריפט חיצוני – לא קריסה של האפליקציה
+    // "Script error." בלי קובץ ושורה = סקריפט חיצוני (24/12/2026). שגיאה בקוד שלנו תמיד מגיעה עם קובץ ושורה, כי הוא נטען מאותו אתר.
+    if (/^script error\.?$/i.test(String(e.message).trim()) && !e.filename && !e.lineno) return;
     reportClientError(e.message, (String(e.filename || '').split('/').pop() || '') + ':' + (e.lineno || '') + ':' + (e.colno || ''));
     showErrorBar();
   });
@@ -999,6 +1029,7 @@
     bindGrid(document.getElementById('results'));
     drawResults();
     $app.querySelector('[data-act="add-lead"]').onclick = openAddLead;
+    if (LS.get('lf_reopen') === 'add-lead') { LS.del('lf_reopen'); openAddLead(); }   // אחרי רענון באמצע מילוי
     const q = document.getElementById('q');
     q.oninput = () => { state.search = q.value.trim(); stickyIds = new Set(); drawResults(); };
     bindScopeRow();
@@ -1616,6 +1647,10 @@
 
   function openAddLead() {
     const sources = (state.meta && state.meta.sources) || [];
+    // טיוטה (24/12/2026): מה שמולא נשמר במכשיר תוך כדי הקלדה, עד "הוספה" או ✕ (לכל היותר יממה). נמחק גם ביציאה מהחשבון.
+    const FIELDS = ['name', 'phone', 'email', 'source'], dKey = store.key('addDraft');
+    let draft = store.get('addDraft');
+    if (!draft || Date.now() - draft.at > 864e5) draft = null;
     const sh = openSheet(`
       <div class="row"><b class="grow">הוספת ליד</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="field"><label for="al-name">שם *</label><input id="al-name" autocomplete="off"></div>
@@ -1626,6 +1661,13 @@
       <div class="notice small" id="al-warn" hidden></div>
       <button class="btn" data-save>הוספה</button>`);
     const $ = (id) => sh.el.querySelector(id);
+    if (draft) FIELDS.forEach((k) => { $('#al-' + k).value = draft[k] || ''; });
+    sh.el.addEventListener('input', () => {
+      const d = { at: Date.now() };
+      FIELDS.forEach((k) => { d[k] = $('#al-' + k).value; });
+      if (FIELDS.some((k) => d[k].trim())) store.set('addDraft', d); else LS.del(dKey);
+    });
+    $('[data-x]').addEventListener('click', () => LS.del(dKey));
     setTimeout(() => $('#al-name').focus(), 50);
     let confirmedDup = false;
     $('[data-save]').onclick = () => {
@@ -1644,6 +1686,7 @@
         confirmedDup = true;
         return;
       }
+      LS.del(dKey);
       sh.close();
       addLeadOptimistic({ name, phone, email, source }, confirmedDup);
     };
