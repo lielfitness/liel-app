@@ -1645,6 +1645,38 @@
   // ---------- הוספת ליד ידני ----------
   function isoToday() { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
 
+  // ניקוי הדבקה (24/12/2026): באייפון נדבק לפעמים גם טקסט מסביב (למשל "מקור הוספה"). מחלצים רק את המייל / המספר.
+  // אם אין מה לנקות, או שלא נמצא מייל / מספר - הטקסט נשאר בדיוק כמו שהוא.
+  function cleanEmail(t) {
+    const s = String(t || '').trim();
+    if (!/[^\w.!#$%&'*+\/=?^`{|}~@-]/.test(s)) return s;
+    const m = s.match(/[\w.!#$%&'*+\/=?^`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i);
+    return m ? m[0] : s;
+  }
+  function cleanPhone(t) {
+    const raw = String(t || '').trim();
+    if (!/[^\d\s+().-]/.test(raw) && !/[\r\n]/.test(raw)) return raw;
+    const s = raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\u2010-\u2015]/g, '-').replace(/\u00a0/g, ' ');
+    const m = s.match(/(?:^|[^\d+])((?:\+?972[ ().-]*0?|0)(?:[ ().-]*\d){8,9})(?!\d|[ ().-]+[1-9])/) || s.match(/(?:^|[^\d+])(\+?\d(?:[ ().-]*\d){8,14})(?![ ().-]*\d)/);
+    return m ? m[1].trim() : raw;
+  }
+  /** מנקה בהדבקה (מהטקסט המקורי, לפני שהשדה מוחק ירידות שורה) וגם אם הטקסט נכנס בדרך אחרת (הצעה מהמקלדת). */
+  function cleanOnPaste(input, clean) {
+    input.addEventListener('paste', (e) => {
+      const t = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+      const v = clean(t);
+      if (!v || v === t.trim()) return;   // אין מה לנקות - הדבקה רגילה
+      e.preventDefault();
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    input.addEventListener('input', (e) => {
+      if (e.isComposing) return;
+      const v = clean(input.value);
+      if (v !== input.value.trim()) input.value = v;
+    });
+  }
+
   function openAddLead() {
     const sources = (state.meta && state.meta.sources) || [];
     // טיוטה (24/12/2026): מה שמולא נשמר במכשיר תוך כדי הקלדה, עד "הוספה" או ✕ (לכל היותר יממה). נמחק גם ביציאה מהחשבון.
@@ -1653,14 +1685,16 @@
     if (!draft || Date.now() - draft.at > 864e5) draft = null;
     const sh = openSheet(`
       <div class="row"><b class="grow">הוספת ליד</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
-      <div class="field"><label for="al-name">שם *</label><input id="al-name" autocomplete="off"></div>
-      <div class="field"><label for="al-phone">טלפון *</label><input id="al-phone" type="tel" inputmode="tel" class="ltr-input" autocomplete="off"></div>
-      <div class="field"><label for="al-email">מייל</label><input id="al-email" type="email" inputmode="email" class="ltr-input" autocomplete="off"></div>
-      <div class="field"><label for="al-source">מקור</label><input id="al-source" list="al-sources" placeholder="בחרו מהרשימה או כתבו" autocomplete="off">
+      <div class="field"><label class="no-sel" for="al-name">שם *</label><input id="al-name" autocomplete="off"></div>
+      <div class="field"><label class="no-sel" for="al-phone">טלפון *</label><input id="al-phone" type="tel" inputmode="tel" class="ltr-input" autocomplete="off"></div>
+      <div class="field"><label class="no-sel" for="al-email">מייל</label><input id="al-email" type="email" inputmode="email" class="ltr-input" autocomplete="off"></div>
+      <div class="field"><label class="no-sel" for="al-source">מקור</label><input id="al-source" list="al-sources" placeholder="בחרו מהרשימה או כתבו" autocomplete="off">
         <datalist id="al-sources">${sources.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div>
       <div class="notice small" id="al-warn" hidden></div>
-      <button class="btn" data-save>הוספה</button>`);
+      <button class="btn no-sel" data-save>הוספה</button>`);
     const $ = (id) => sh.el.querySelector(id);
+    cleanOnPaste($('#al-phone'), cleanPhone);
+    cleanOnPaste($('#al-email'), cleanEmail);
     if (draft) FIELDS.forEach((k) => { $('#al-' + k).value = draft[k] || ''; });
     sh.el.addEventListener('input', () => {
       const d = { at: Date.now() };
@@ -1671,8 +1705,8 @@
     setTimeout(() => $('#al-name').focus(), 50);
     let confirmedDup = false;
     $('[data-save]').onclick = () => {
-      const name = $('#al-name').value.trim(), phone = $('#al-phone').value.trim();
-      const email = $('#al-email').value.trim(), source = $('#al-source').value.trim();
+      const name = $('#al-name').value.trim(), phone = cleanPhone($('#al-phone').value);
+      const email = cleanEmail($('#al-email').value), source = $('#al-source').value.trim();
       const warn = $('#al-warn');
       if (!name) { warn.hidden = false; warn.textContent = 'חסר שם'; return; }
       if (phone.replace(/\D/g, '').length < 9) { warn.hidden = false; warn.textContent = 'מספר טלפון לא תקין'; return; }

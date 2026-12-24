@@ -169,6 +169,8 @@ main { padding: 16px 16px calc(var(--nav-h) + var(--safe-b) + 24px); max-width: 
 @media (min-width: 900px) {
   .lead-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: start; }
 }
+/* תוויות וכפתור בטופס הוספת ליד: לא נבחרים יחד עם השדה בהעתקה באייפון */
+.no-sel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .field label { display: block; font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
 .field input, .field select, .field textarea {
   width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fff; font-size: 16px;
