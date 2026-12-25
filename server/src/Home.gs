@@ -17,7 +17,7 @@ function actionHome_(req, ctx) {
       untreated: leads.filter(function (l) { return l.untreated; }).length,
       zoomsWeek: leads.filter(function (l) {
         const t = l.zoomDate ? parseIso_(l.zoomDate).getTime() : 0;
-        return t >= today && t < inWeek;
+        return t >= today && t < inWeek && !(isCancelledMeeting_(l) && !String(l.zoomResult || '').trim());   // פגישה שבוטלה – לא זום קרוב
       }).map(function (l) { return { id: l.id, row: l.row, name: l.name, date: l.zoomDate }; })
         .sort(function (a, b) { return a.date < b.date ? -1 : 1; }),
       // "ממתינים – לחזור אליהם אחרי פגישה": P = ממתין, הישן ראשון

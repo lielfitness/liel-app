@@ -23,9 +23,18 @@ function rewardFromS_(s) {
   return { kind: 'yes', amount: m ? Number(m[1]) : null };
 }
 
+/** 25/12/2026: סטטוס "פגישה בוטלה" בלי תוצאת זום – לא ממתינה לתוצאה (תאריך הזום נשאר בגיליון כהיסטוריה). */
+function isCancelledMeeting_(l) {
+  return canonicalStatus_(l.status) === 'פגישה בוטלה';
+}
+
 /** הפגישות שנספרות בחודש, ממוינות ועם מדרגה. */
 function monthMeetings_(leads, month) {
   const inMonth = leads.filter(function (l) { return l.zoomDate && l.zoomDate.slice(0, 7) === month; });
+  const noResult = inMonth.filter(function (l) {
+    const p = String(l.zoomResult).trim();
+    return COUNTED_RESULTS_.indexOf(p) < 0 && p !== NO_SHOW_;
+  });
   const counted = inMonth.filter(function (l) { return COUNTED_RESULTS_.indexOf(String(l.zoomResult).trim()) >= 0; })
     .sort(function (a, b) {
       if (a.zoomDate !== b.zoomDate) return a.zoomDate < b.zoomDate ? -1 : 1;
@@ -39,10 +48,8 @@ function monthMeetings_(leads, month) {
       return { lead: l, n: n, tier: n <= 5 ? 1 : (n <= 10 ? 2 : 3), amount: tierAmount_(n) };
     }),
     noShow: inMonth.filter(function (l) { return String(l.zoomResult).trim() === NO_SHOW_; }),
-    pending: inMonth.filter(function (l) {
-      const p = String(l.zoomResult).trim();
-      return COUNTED_RESULTS_.indexOf(p) < 0 && p !== NO_SHOW_;
-    }),
+    pending: noResult.filter(function (l) { return !isCancelledMeeting_(l); }),
+    cancelled: noResult.filter(isCancelledMeeting_),
   };
 }
 
@@ -60,7 +67,10 @@ function lockedMonthMeetings_(leads, month) {
       return { lead: l, n: i + 1, tier: amt >= 120 ? 3 : (amt >= 100 ? 2 : 1), amount: amt };
     }),
     noShow: inMonth.filter(function (l) { return rewardFromS_(l.reward).kind === 'no'; }),
-    pending: inMonth.filter(function (l) { return rewardFromS_(l.reward).kind === 'empty'; }),
+    // פגישה שבוטלה בלי תוצאה – לא מוצגת כממתינה (תצוגה בלבד, הסכומים לפי S)
+    pending: inMonth.filter(function (l) {
+      return rewardFromS_(l.reward).kind === 'empty' && !(isCancelledMeeting_(l) && !String(l.zoomResult || '').trim());
+    }),
   };
 }
 
@@ -203,7 +213,7 @@ function desiredRewards_(leads, month) {
   const out = [];
   mm.counted.forEach(function (m) { out.push({ lead: m.lead, value: rewardText_(m.amount) }); });
   mm.noShow.forEach(function (l) { out.push({ lead: l, value: 'לא' }); });
-  mm.pending.forEach(function (l) { out.push({ lead: l, value: '' }); });
+  mm.pending.concat(mm.cancelled).forEach(function (l) { out.push({ lead: l, value: '' }); });   // גם פגישה שבוטלה – S ריק
   return out;
 }
 

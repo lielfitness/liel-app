@@ -2383,7 +2383,7 @@
         .sort((a, b) => (a.zoomDate !== b.zoomDate ? (a.zoomDate < b.zoomDate ? -1 : 1) : (salFromS(a.reward).amount || 0) - (salFromS(b.reward).amount || 0) || a.row - b.row))
         .map((l, i) => { const amt = salFromS(l.reward).amount || 0; return { lead: l, n: i + 1, tier: amt >= 120 ? 3 : amt >= 100 ? 2 : 1, amount: amt }; });
       noShow = inMonth.filter((l) => salFromS(l.reward).kind === 'no');
-      pending = inMonth.filter((l) => salFromS(l.reward).kind === 'empty');
+      pending = inMonth.filter((l) => salFromS(l.reward).kind === 'empty' && !(sk(l) === 'פגישה בוטלה' && !zr(l)));   // תצוגה בלבד
     } else {
       counted = inMonth.filter((l) => SAL_COUNTED.includes(zr(l)))
         .sort((a, b) => {
@@ -2393,7 +2393,7 @@
         })
         .map((l, i) => ({ lead: l, n: i + 1, tier: i + 1 <= 5 ? 1 : i + 1 <= 10 ? 2 : 3, amount: salTier(i + 1) }));
       noShow = inMonth.filter((l) => zr(l) === SAL_NOSHOW);
-      pending = inMonth.filter((l) => !SAL_COUNTED.includes(zr(l)) && zr(l) !== SAL_NOSHOW);
+      pending = inMonth.filter((l) => !SAL_COUNTED.includes(zr(l)) && zr(l) !== SAL_NOSHOW && sk(l) !== 'פגישה בוטלה');   // בוטלה = לא ממתינה לתוצאה
     }
     const entered = leads.filter((l) => !l._pending && l.entry && String(l.entry).slice(0, 7) === month);
     const list = counted.map((m) => {
