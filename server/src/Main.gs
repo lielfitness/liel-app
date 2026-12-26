@@ -129,6 +129,8 @@ function handle_(req) {
   if (req.action === 'notify') return { ok: true, data: externalNotify_(req) };
   // קליטה הסתיימה – מסקריפט הטופס (רק מזהה תשובה; השרת מאמת מול הטופס), 27/11/2026
   if (req.action === 'onbPing') return { ok: true, data: onbPing_(req) };
+  // טופס הפניות שותפים באתר (ציבורי, 26/12/2026) – Affiliate.gs
+  if (req.action === 'affiliateRefer') return { ok: true, data: actionAffiliateRefer_(req, cfg) };
 
   const email = checkSession_(req.session);
   const realRole = roleOf_(email, cfg);
