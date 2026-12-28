@@ -2,10 +2,15 @@
  * הסקשן של נדב (ליאל, 13/12/2026) – תפקיד trainer.
  * נדב מקבל מהשרת רק את המאמנים שבתפעול "מלווה: נדב", את הפגישות שלו (עמודה L "מלווה" = נדב ב"יומן פגישות"),
  * את סרטוני העדות שסימן ואת ההפניות שלו (שם + תאריך בלבד). בלי סכומים/מחירים של מאמנים, בלי לידים, בלי שום דבר של שי.
- * תשלום: פגישה שחויבה 140 · סרטון עדות 100 · הפנייה שנקלטה 500 (בחודש הקליטה).
+ * תשלום: פגישה שחויבה 140 · סרטון עדות 100 · הפנייה שנקלטה 750 (בחודש הקליטה; מי שנקלט לפני 28/12/2026 – 500).
  */
 const TRAINER_NAME_ = 'נדב';
-const TRAINER_RATES_ = { meeting: 140, video: 100, referral: 500 };
+const TRAINER_RATES_ = { meeting: 140, video: 100, referral: 750 };
+// 28/12/2026 (ליאל): הפנייה = 750 במקום 500, רק למאמנים שנקלטים מהתאריך הזה. קודם לכן – 500, בלי חישוב מחדש.
+const TRAINER_REF_FROM_ = '2026-12-28';
+const TRAINER_REF_OLD_ = 500;
+/** הסכום להפנייה לפי יום הקליטה (yyyy-MM-dd) */
+function trainerRefRate_(day) { return day < TRAINER_REF_FROM_ ? TRAINER_REF_OLD_ : TRAINER_RATES_.referral; }
 const TRAINER_CACHE_ = 'trainer_files_v1';
 const TRAINER_TOTAL_ = { 'פרימיום': 12, 'בייסיק': 6 };
 const HE_MONTHS_ = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
@@ -48,7 +53,8 @@ function trainerReferrals_() {
       const key = ce >= 0 ? String(r[ce]).trim().toLowerCase() || name : name;
       if (seen[key]) return;
       seen[key] = 1;
-      out.push({ name: name, at: r[0].getTime(), date: Utilities.formatDate(r[0], TZ_, 'dd/MM/yyyy') });
+      out.push({ name: name, at: r[0].getTime(), date: Utilities.formatDate(r[0], TZ_, 'dd/MM/yyyy'),
+        rate: trainerRefRate_(Utilities.formatDate(r[0], TZ_, 'yyyy-MM-dd')) });
     });
   } catch (e) { console.error('trainerReferrals_: ' + e); }
   return out;
@@ -147,11 +153,17 @@ function actionTrainer_(req, ctx) {
   const referrals = trainerReferrals_();
   const nowKey = trainerMonthKey_(new Date());
   const months = {};
-  const mon = function (k) { return months[k] = months[k] || { key: k, label: trainerMonthLabel_(k), meetings: 0, videos: 0, referrals: 0, manual: [] }; };
+  const mon = function (k) { return months[k] = months[k] || { key: k, label: trainerMonthLabel_(k), meetings: 0, videos: 0, referrals: 0, refLines: [], manual: [] }; };
   mon(nowKey);
   meetings.forEach(function (m) { if (m.paid && m.at) mon(trainerMonthKey_(new Date(m.at))).meetings++; });
   videos.forEach(function (v) { if (!v.cancelled && v.at) mon(trainerMonthKey_(new Date(v.at))).videos++; });
-  referrals.forEach(function (r) { mon(trainerMonthKey_(new Date(r.at))).referrals++; });
+  referrals.forEach(function (r) {
+    const m = mon(trainerMonthKey_(new Date(r.at)));
+    m.referrals++;
+    // שורה לכל סכום – בדצמבר 2026 יכולות להיות גם הפניות של 500 וגם של 750
+    const ln = m.refLines.filter(function (x) { return x.rate === r.rate; })[0];
+    if (ln) ln.n++; else m.refLines.push({ rate: r.rate, n: 1 });
+  });
   // בונוס ידני של ליאל (14/12/2026) – בלי מה שבוטל
   sysRows_('trainerAdj').rows.forEach(function (r) {
     if (!r[0] || r[6] || !/^\d{4}-\d{2}$/.test(r[1])) return;
@@ -159,7 +171,8 @@ function actionTrainer_(req, ctx) {
   });
   const list = Object.keys(months).sort().reverse().map(function (k) {
     const m = months[k];
-    m.total = m.meetings * TRAINER_RATES_.meeting + m.videos * TRAINER_RATES_.video + m.referrals * TRAINER_RATES_.referral +
+    if (!m.refLines.length) m.refLines.push({ rate: trainerRefRate_(k + '-31'), n: 0 });   // חודש בלי הפניות – הסכום שהיה בתוקף בו
+    m.total = m.meetings * TRAINER_RATES_.meeting + m.videos * TRAINER_RATES_.video + m.refLines.reduce(function (s, x) { return s + x.n * x.rate; }, 0) +
       m.manual.reduce(function (s, x) { return s + x.amount; }, 0);
     return m;
   });

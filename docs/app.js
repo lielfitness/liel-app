@@ -4009,7 +4009,7 @@
       confirmSheet('אישור קליטה', `<div>לקלוט את <b>${esc(f.name)}</b> - ${esc(f.track)} - <b>${f.n}</b> פגישות?</div>
         <div class="muted small ltr-text">${esc(f.email)} · ${esc(f.phone)}</div>
         ${f.mentor === 'נדב' ? '<div class="small">מלווה: <b>נדב</b> - קובץ הלימוד ישותף עם נדב בעריכה</div>' : ''}
-        ${f.source === 'הפנייה נדב' ? '<div class="small">מקור: <b>הפנייה נדב</b> - ₪500 לנדב בחודש הזה</div>' : ''}
+        ${f.source === 'הפנייה נדב' ? '<div class="small">מקור: <b>הפנייה נדב</b> - ₪750 לנדב בחודש הזה</div>' : ''}
         <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ההודעה בווטסאפ - רק כשתלחץ.</div>`,
       'לקלוט', () => submitOnboard(f));
     };
@@ -4253,6 +4253,7 @@
     const months = d.months || [];
     if (!months.some((m) => m.key === tMonth)) tMonth = d.nowKey;
     const i = months.findIndex((m) => m.key === tMonth), m = months[i], r = d.rates;
+    const refLines = m.refLines || [{ rate: r.referral, n: m.referrals }];   // שורה לכל סכום הפנייה (500 עד 27/12/2026, 750 מ-28/12/2026)
     const line = (lbl, n, rate) => `<div class="tpay-row"><span class="grow">${lbl}</span><span class="muted small">${n} × ${ils(rate)}</span><b>${ils(n * rate)}</b></div>`;
     shell(tTitle('tpay'), `
       <div class="card">
@@ -4263,11 +4264,11 @@
         </div>
         ${line('פגישות שחויבו', m.meetings, r.meeting)}
         ${line('סרטוני עדות', m.videos, r.video)}
-        ${line('הפניות שנקלטו', m.referrals, r.referral)}
+        ${refLines.map((x) => line('הפניות שנקלטו', x.n, x.rate)).join('')}
         ${(m.manual || []).map((x) => `<div class="tpay-row"><span class="grow">בונוס ידני - ${esc(x.note)}</span><b>${ils(x.amount)}</b>${canBonus() ? `<button class="icon-btn" data-bdel="${esc(x.id)}" aria-label="ביטול בונוס" title="ביטול הבונוס">✕</button>` : ''}</div>`).join('')}
         <div class="tpay-row total"><span class="grow">סה״כ</span><b>${ils(m.total)}</b></div>
       </div>
-      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(r.referral)}.</div>`}
+      ${m.total ? '' : `<div class="card muted small">עוד אין תשלום ${m.key === d.nowKey ? 'החודש' : 'בחודש הזה'}. כל פגישה שחויבה מוסיפה ${ils(r.meeting)}, כל סרטון עדות ${ils(r.video)}, וכל מאמן שנקלט בהפנייה שלך ${ils(refLines[0].rate)}.</div>`}
       ${canBonus() && (d.bonusMonths || []).includes(m.key) ? '<button class="btn secondary" data-act="add-bonus" style="width:100%;margin-top:10px">➕ הוספת בונוס ידני</button>' : ''}`, { back: !isTrainer() });
     $app.querySelectorAll('[data-mon]').forEach((b) => { b.onclick = () => { const j = i + Number(b.dataset.mon); if (months[j]) { tMonth = months[j].key; renderTPay(d); } }; });
     bindBonus('nadav', m.key, m.label, () => viewTrainer('tpay', true));
@@ -4416,7 +4417,7 @@
       <div class="field"><label for="tr-name">שם</label><input id="tr-name" autocomplete="off"></div>
       <div class="field"><label for="tr-phone">טלפון</label><input id="tr-phone" type="tel" inputmode="tel" class="ltr-input" autocomplete="off"></div>
       <div class="field"><label for="tr-email">מייל (לא חובה)</label><input id="tr-email" type="email" inputmode="email" class="ltr-input" autocomplete="off"></div>
-      <div class="muted small">הפרטים נכנסים כליד חדש אצל ליאל ושי. כשהמאמן נקלט - ${ils((store.get('trainer') || { rates: { referral: 500 } }).rates.referral)} נכנסים לחודש הקליטה.</div>
+      <div class="muted small">הפרטים נכנסים כליד חדש אצל ליאל ושי. כשהמאמן נקלט - ${ils((store.get('trainer') || { rates: { referral: 750 } }).rates.referral)} נכנסים לחודש הקליטה.</div>
       <div class="muted small">ההפניה תופיע כאן ברשימה אחרי שהמאמן ייקלט.</div>
       <div class="notice small" id="tr-warn" hidden></div>
       <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>שליחה</button><button class="btn ghost" data-x>ביטול</button></div>`);
@@ -4456,7 +4457,7 @@
       <button class="btn" data-act="t-feedback" style="width:100%;margin-bottom:10px">💬 העלאת פידבקים בכתב</button>
       <div class="section-title">הפניות · ${ils(r.referral)} למאמן שנקלט</div>
       ${refs.length ? `<div class="mlist">${refs.map((x) => `
-        <div class="card mrow"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">נקלט ב-${esc(x.date)}</div></div><span class="pill">${ils(r.referral)}</span></div>`).join('')}</div>`
+        <div class="card mrow"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">נקלט ב-${esc(x.date)}</div></div><span class="pill">${ils(x.rate || r.referral)}</span></div>`).join('')}</div>`
         : '<div class="card muted small">עוד אין הפניות. מאמן שנקלט עם "מקור: הפנייה נדב" יופיע כאן, ו-' + ils(r.referral) + ' ייכנסו לחודש הקליטה.</div>'}`);
     $app.querySelector('[data-act="t-refer"]').onclick = openTRefer;   // עבר מ"המאמנים שלי" (14/12/2026)
     $app.querySelector('[data-act="t-video"]').onclick = () => openTVideo(d);
