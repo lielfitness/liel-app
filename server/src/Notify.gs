@@ -89,16 +89,28 @@ function systemSs_() {
 }
 
 function sysTab_(k) {
-  const ss = systemSs_();
-  const t = SYS_TABS_[k];
-  let sh = ss.getSheetByName(t.name);
-  if (!sh) {
+  return systemSs_().getSheetByName(SYS_TABS_[k].name) || sysTabCreate_(SYS_TABS_[k]);
+}
+/**
+ * יצירת לשונית שעוד לא קיימת – בנעילה, כדי ששתי בקשות במקביל לא ייצרו אותה פעמיים (29/12/2026: "…_conflict…").
+ * נעילת המשתמש ולא נעילת הסקריפט: sysTab_ נקראת גם מתוך פעולות שכבר מחזיקות את נעילת הסקריפט, והשחרור כאן היה משחרר גם אותן.
+ */
+function sysTabCreate_(t) {
+  const lock = LockService.getUserLock();
+  const got = lock.tryLock(15000);
+  try {
+    if (!got) console.warn('sysTab: אין נעילה - ' + t.name);
+    SYS_SS_ = null;                       // קריאה חדשה של הגיליון: אולי בקשה אחרת יצרה את הלשונית בזמן ההמתנה
+    const ss = systemSs_();
+    let sh = ss.getSheetByName(t.name);
+    if (sh) return sh;
     sh = ss.getSheets().length === 1 && ss.getSheets()[0].getLastRow() === 0 ? ss.getSheets()[0].setName(t.name) : ss.insertSheet(t.name);
     sh.getRange(1, 1, 1, t.head.length).setValues([t.head]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange('A:Z').setNumberFormat('@');   // הכל טקסט – בלי פענוח תאריכים/מספרים
-  }
-  return sh;
+    SpreadsheetApp.flush();               // נשמר לפני שחרור הנעילה, כדי שהבקשה הבאה תראה אותה
+    return sh;
+  } finally { if (got) lock.releaseLock(); }
 }
 
 function sysRows_(k) {
