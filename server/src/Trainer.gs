@@ -179,6 +179,7 @@ function actionTrainer_(req, ctx) {
   return {
     bonusMonths: salBonusMonths_(),
     rates: TRAINER_RATES_, months: list, nowKey: nowKey, meetings: meetings, coaches: coaches, gap: gap, calls: calls,
+    intakes: trainerIntakes_(mine).filter(function (x) { return !x.sent; }), waFrom: trainerCfg_().waNumber,
     videos: videos.filter(function (v) { return !(v.cancelled && hidden['video|' + v.id]); }).map(function (v) { return Object.assign({}, v, { canUndo: !v.cancelled && v.at && trainerMonthKey_(new Date(v.at)) === nowKey }); })
       .sort(function (a, b) { return b.at - a.at; }),
     referrals: referrals.sort(function (a, b) { return b.at - a.at; }),
@@ -303,6 +304,73 @@ function actionTrainerCall_(req, ctx) {
   }
   if (req.do === 'undo') return { ok: true };
   throw apiError_('NOT_FOUND', 'שיחת הפתיחה לא נמצאה');
+}
+
+// ---------- הודעת הקליטה של מאמן של נדב – "קלוט אותו" (ליאל, 29/12/2026) ----------
+const TRAINER_CFG_BOOKING_ = 'קישור לקביעת פגישות';
+const TRAINER_CFG_WA_ = 'מספר עסקי (ווטסאפ)';
+/** ההגדרות של נדב: הלשונית "הגדרות נדב" בגיליון המערכת. נוצרת בפעם הראשונה עם הקישור מ-LocalConfig; אחר כך רק הלשונית קובעת. */
+function trainerCfg_() {
+  const t = sysRows_('trainerCfg');
+  if (!t.rows.length) {
+    const url = String(getConfig_().nadavBookingSeed || '');
+    t.sh.getRange(2, 1, 2, 2).setValues([[TRAINER_CFG_BOOKING_, url], [TRAINER_CFG_WA_, '']]);
+    return { bookingUrl: url, waNumber: '' };
+  }
+  const val = function (k) { const r = t.rows.filter(function (x) { return x[0] === k; })[0]; return r ? String(r[1]).trim() : ''; };
+  return { bookingUrl: val(TRAINER_CFG_BOOKING_), waNumber: val(TRAINER_CFG_WA_) };
+}
+/**
+ * הקליטות של המאמנים שלו: { rid, name, phone, date, ready, wa, sent }. כמה הרצות של אותה קליטה (הרצה חוזרת) = פריט אחד.
+ * ready רק כשקובץ הלימוד נוצר. מאמן שליאל העביר לנדב מכרטיס המאמן לא נמצא כאן (אין בשורה שלו סימון).
+ */
+function trainerIntakes_(mine) {
+  const out = [];
+  try {
+    const emails = {};
+    mine.forEach(function (c) { c.email.toLowerCase().split(/[,;\s]+/).forEach(function (e) { if (e) emails[e] = c.name; }); });
+    const groups = {}, order = [];
+    onbRows_(true).forEach(function (r) {   // מהחדשה לישנה
+      const e = String(r.email).trim().toLowerCase();
+      if (r.test || !emails[e]) return;
+      if (!groups[e]) { groups[e] = { rows: [], closed: false }; order.push(e); }
+      const g = groups[e];
+      if (g.closed) return;
+      g.rows.push(r);
+      if (/^נוסף/.test(r.steps[4].value)) g.closed = true;   // השורה שבה נוסף לתפעול = תחילת הקליטה הזו
+    });
+    if (!order.some(function (e) { return groups[e].rows[0].nadav; })) return out;
+    const sent = {};
+    sysRows_('trainerIntake').rows.forEach(function (r) { if (r[0]) sent[r[0]] = 1; });
+    const url = trainerCfg_().bookingUrl;
+    order.forEach(function (e) {
+      const rows = groups[e].rows;
+      if (!rows[0].nadav) return;
+      const good = rows.filter(function (r) { return r.nadav && String(r.fileUrl).trim(); })[0];
+      const link = /^https:\/\/\S+$/.test(url);
+      out.push({ rid: (good || rows[0]).rid, rids: rows.map(function (r) { return r.rid; }), name: emails[e], phone: rows[0].phone, date: String(rows[rows.length - 1].at).slice(0, 10),
+        ready: !!good && link, noLink: !!good && !link,
+        wa: good && link ? good.wa.split(ONB_NADAV_MARK_).join(encodeURIComponent(url)) : '',
+        sent: rows.some(function (r) { return sent[r.rid]; }) });
+    });
+  } catch (err) { console.error('trainerIntakes_: ' + err); }
+  return out;
+}
+/** "כן, נשלח" / ↶. רק נדב עצמו (לא ב"תצוגה כמו נדב") */
+function actionTrainerIntake_(req, ctx) {
+  if (ctx.realRole !== 'trainer') throw apiError_('FORBIDDEN', 'רק נדב יכול לסמן שההודעה נשלחה');
+  const rid = String(req.rid || '');
+  const it = trainerIntakes_(trainerMine_(coachesData_(false))).filter(function (x) { return rid && x.rids.indexOf(rid) >= 0; })[0];
+  if (!it) throw apiError_('NOT_FOUND', 'הקליטה לא נמצאה ברשימה שלך');
+  const t = sysRows_('trainerIntake');
+  if (req.do === 'undo') {
+    for (let i = t.rows.length - 1; i >= 0; i--) if (it.rids.indexOf(t.rows[i][0]) >= 0) t.sh.deleteRow(i + 2);
+    return { ok: true };
+  }
+  if (req.do !== 'sent') throw apiError_('BAD_REQUEST', 'פעולה לא מוכרת');
+  if (!it.ready) throw apiError_('BAD_REQUEST', 'הקליטה עוד לא הושלמה');
+  if (!it.sent) t.sh.appendRow([rid, it.name, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm')]);
+  return { ok: true };
 }
 
 // ---------- הפניית מאמן (ליאל, 14/12/2026) ----------

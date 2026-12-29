@@ -4010,7 +4010,7 @@
         <div class="muted small ltr-text">${esc(f.email)} · ${esc(f.phone)}</div>
         ${f.mentor === 'נדב' ? '<div class="small">מלווה: <b>נדב</b> - קובץ הלימוד ישותף עם נדב בעריכה</div>' : ''}
         ${f.source === 'הפנייה נדב' ? '<div class="small">מקור: <b>הפנייה נדב</b> - ₪750 לנדב בחודש הזה</div>' : ''}
-        <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ההודעה בווטסאפ - רק כשתלחץ.</div>`,
+        <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ${f.mentor === 'נדב' ? 'את ההודעה בווטסאפ נדב שולח, מהאפליקציה שלו.' : 'ההודעה בווטסאפ - רק כשתלחץ.'}</div>`,
       'לקלוט', () => submitOnboard(f));
     };
   }
@@ -4082,7 +4082,7 @@
           ${x.steps ? `<div class="onb-steps">${x.steps.map((s) => `<span class="step ${stepCls(s.value)}" title="${esc(s.value)}">${esc(s.label)}: ${esc(s.value || '—')}</span>`).join('')}</div>` : ''}
           ${x.errors ? `<div class="notice small">${esc(x.errors)}</div>` : ''}
           ${!x.pending && !x.test ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
-            ${x.wa ? `<a class="btn green small" href="${esc(x.wa)}" target="_blank" rel="noopener">📲 שליחת הודעה בווטסאפ</a>` : ''}
+            ${x.wa ? `<a class="btn green small" href="${esc(x.wa)}" target="_blank" rel="noopener">📲 שליחת הודעה בווטסאפ</a>` : x.nadav ? '<span class="muted small">💬 נדב שולח את ההודעה</span>' : ''}
             ${x.fileUrl ? `<a class="btn secondary small" href="${esc(x.fileUrl)}" target="_blank" rel="noopener">📄 הקובץ</a>` : ''}
             ${x.failed && x.failed.length ? `<button class="btn small" data-rerun="${esc(x.rid)}">🔁 הרץ שוב</button>` : ''}
           </div>` : ''}
@@ -4307,11 +4307,47 @@
     redrawTrainer();
     x.undo().then(() => { toast('↶ חזר לרשימה'); tReload(); }).catch((e) => toast('לא בוטל: ' + e.message, true));
   }
+  // "קלוט אותו" (29/12/2026): הודעת הקליטה מוכנה בווטסאפ של נדב. אי אפשר לדעת אם נשלחה – לכן שואלים, ורק "כן" מסיר את הכפתור.
+  // השאלה נשמרת במכשיר, כדי שלא תיעלם אם האפליקציה נטענת מחדש בחזרה מווטסאפ.
+  let intakeAsked = [];
+  try { intakeAsked = JSON.parse(LS.get('lf_intake_asked') || '[]'); } catch (e) { /* */ }
+  function setIntakeAsked(rid, on) {
+    intakeAsked = intakeAsked.filter((x) => x !== rid).concat(on ? [rid] : []).slice(-30);
+    LS.set('lf_intake_asked', JSON.stringify(intakeAsked));
+  }
+  const intakeReal = () => isTrainer() && !state.viewAs;   // ב"תצוגה כמו נדב" – רק תצוגה מקדימה של ההודעה
+  function intakeCardHtml(x, from) {
+    const tel = telHref(x.phone), ask = x.ready && intakeReal() && intakeAsked.includes(x.rid);
+    const call = tel ? `<a class="btn small" href="${esc(tel)}">📞 חיוג</a>` : '';
+    return `<div class="card intake" data-intake="${esc(x.rid)}">
+      <a href="#/tcoach/${encodeURIComponent(x.name)}"><b>${esc(x.name)}</b></a>
+      <div class="muted small">מאמן חדש · נקלט ב-${esc(x.date)}</div>
+      ${ask ? `<div style="margin-top:8px"><b>שלחת את ההודעה?</b></div>
+        <div class="row intake-btns"><button class="btn small" data-iyes>כן, נשלח</button><button class="btn small ghost" data-ino>עוד לא</button>${call}</div>`
+    : x.ready ? `${from ? `<div class="small">לשלוח מהמספר העסקי: <b class="ltr-text">${esc(from)}</b></div>` : ''}
+        <div class="row intake-btns">${intakeReal() ? `<a class="btn hot" data-iwa href="${esc(x.wa)}" target="_blank" rel="noopener">קלוט אותו</a>` : '<button class="btn hot" data-iview>קלוט אותו</button>'}${call}</div>`
+      : `<div class="small">${x.noLink ? '⚠️ חסר הקישור שלך לקביעת פגישות - לפנות לליאל' : '⏳ הקליטה עוד לא הושלמה - "קלוט אותו" יופיע כשהיא תסתיים'}</div>
+        <div class="row intake-btns">${call}</div>`}
+    </div>`;
+  }
+  function bindIntakes(list) {
+    $app.querySelectorAll('[data-intake]').forEach((el) => {
+      const x = list.find((y) => y.rid === el.dataset.intake), on = (q, fn) => { const b = el.querySelector(q); if (b) b.addEventListener('click', fn); };
+      on('[data-iwa]', () => { setIntakeAsked(x.rid, true); setTimeout(redrawTrainer, 400); });
+      on('[data-ino]', () => { setIntakeAsked(x.rid, false); redrawTrainer(); });
+      on('[data-iyes]', () => tDecide('intake|' + x.rid, 'הודעת הקליטה נשלחה: ' + x.name, () => api('trainerIntake', { rid: x.rid, do: 'sent' }), () => api('trainerIntake', { rid: x.rid, do: 'undo' })));
+      on('[data-iview]', () => openSheet(`<div class="row"><b class="grow">ההודעה שנדב ישלח ל${esc(x.name)}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+        <div class="muted small">תצוגה מקדימה - רק נדב שולח, מהאפליקציה שלו</div>
+        <div class="pre onb-pop-text">${esc(decodeURIComponent(x.wa.split('?text=')[1] || ''))}</div>`));
+    });
+  }
   function renderTCoach(d) {
     const sub = location.hash.replace(/^#\/?/, '').split('/')[1];
     if (sub) return renderTCoachCard(d, decodeURIComponent(sub));
     const coaches = d.coaches || [];
-    const calls = (d.calls || []).filter((c) => !tDone['call|' + c.name]);
+    const intakes = (d.intakes || []).filter((x) => !tDone['intake|' + x.rid]);
+    // כרטיס אחד למאמן: כל עוד ההודעה לא נשלחה – "קלוט אותו"; אחר כך שיחת הפתיחה הרגילה
+    const calls = (d.calls || []).filter((c) => !tDone['call|' + c.name] && !intakes.some((x) => x.name === c.name));
     const late = (d.meetings || []).filter((m) => m.late && !m.paid && (m.open || m.mark) && !tDone['late|' + m.id]);
     const open = late.filter((m) => !m.mark), marked = late.filter((m) => m.mark);
     const gapRows = d.gap ? d.gap.rows.filter((r) => !tDone['gap|' + gapKeyOf(r)]) : [];
@@ -4319,8 +4355,9 @@
       .map((k) => `<div class="card mrow decided"><div class="grow small">${esc(tDone[k].label)}</div><button class="btn small ghost" data-tundo="${esc(k)}">↶ ביטול</button></div>`).join('');
     const cf = COACH_FILTERS.find((x) => x.k === tcFilter) || COACH_FILTERS[0];
     const list = coaches.filter(cf.f);
-    const lateUndo = undoRows('late|'), gapUndo = undoRows('gap|'), callUndo = undoRows('call|');
+    const lateUndo = undoRows('late|'), gapUndo = undoRows('gap|'), callUndo = undoRows('intake|') + undoRows('call|');
     shell('המאמנים שלי', `
+      ${intakes.length ? `<div class="section-title">מאמנים חדשים לקליטה (${intakes.length})</div><div class="mlist">${intakes.map((x) => intakeCardHtml(x, d.waFrom)).join('')}</div>` : ''}
       ${calls.length || callUndo ? `<div class="section-title">שיחות פתיחה${calls.length ? ` (${calls.length})` : ''}</div>${callUndo}
         <div class="mlist">${calls.map((c) => `
           <div class="card mrow late-open" data-call="${esc(c.name)}">
@@ -4360,6 +4397,7 @@
         </a>`).join('') : `<div class="card ${coaches.length ? 'muted' : 'empty-card'}">${coaches.length ? 'אין מאמנים בסינון הזה' : '🏋️ עוד אין לך מאמנים בליווי. כשליאל ישייך אליך מאמן, הוא יופיע כאן.'}</div>`}</div>
       ${tPushCard()}`);
     if (isTrainer() && !state.viewAs) bindPushCard();
+    bindIntakes(intakes);
     $app.querySelectorAll('[data-tcf]').forEach((b) => { b.onclick = () => { tcFilter = b.dataset.tcf; renderTCoach(d); }; });
     $app.querySelectorAll('[data-tundo]').forEach((b) => { b.onclick = () => tUndo(b.dataset.tundo); });
     $app.querySelectorAll('[data-call]').forEach((row) => {
@@ -4687,7 +4725,7 @@
     onbPopEl.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="קליטת מאמן">
       <div class="row"><b class="grow">${p.pending ? '⏳' : failed ? '⚠️' : '✅'} ${esc(p.name)} ${p.pending ? '- קליטה בתהליך...' : 'נקלט/ה'}${p.track ? ' · ' + esc(p.track) : ''}</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="pre onb-pop-text">${esc(p.summary || '')}</div>
-      ${p.wa ? `<a class="btn green" data-wa href="${esc(p.wa)}" target="_blank" rel="noopener">📲 שליחת הלינקים בווטסאפ</a>` : `<div class="muted small">${p.pending ? 'קישור הווטסאפ יופיע כשהקליטה תסתיים' : 'אין קישור ווטסאפ (הקליטה לא הושלמה)'}</div>`}
+      ${p.wa ? `<a class="btn green" data-wa href="${esc(p.wa)}" target="_blank" rel="noopener">📲 שליחת הלינקים בווטסאפ</a>` : p.nadav ? '<div class="small">💬 נדב שולח את ההודעה בווטסאפ</div>' : `<div class="muted small">${p.pending ? 'קישור הווטסאפ יופיע כשהקליטה תסתיים' : 'אין קישור ווטסאפ (הקליטה לא הושלמה)'}</div>`}
     </div>`;
   }
   function bindOnbPopup() {
@@ -4797,7 +4835,7 @@
         <span class="muted small">${esc(relTime(n.at))}</span></div>
       ${o && failed && o.errors ? `<div class="notice small">${esc(o.errors)}</div>` : ''}
       ${o && !o.pending && !o.test ? `<div class="onb-actions">
-        ${!failed && o.wa ? `<a class="btn green small" href="${esc(o.wa)}" target="_blank" rel="noopener">📲 שליחה בווטסאפ</a>` : ''}
+        ${!failed && o.wa ? `<a class="btn green small" href="${esc(o.wa)}" target="_blank" rel="noopener">📲 שליחה בווטסאפ</a>` : !failed && o.nadav ? '<span class="muted small">💬 נדב שולח את ההודעה</span>' : ''}
         ${!failed && o.fileUrl ? `<a class="btn secondary small" href="${esc(o.fileUrl)}" target="_blank" rel="noopener">📄 הקובץ</a>` : ''}
         ${failed ? `<button class="btn small" data-onb-rerun="${esc(o.rid)}">🔁 הרץ שוב</button>` : ''}
       </div>` : ''}

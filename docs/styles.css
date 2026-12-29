@@ -638,3 +638,8 @@ body:has(#app input:focus, #app textarea:focus, #app select:focus) > #err-bar, b
 /* הנחיות לסרטון עדות */
 .t-guide { margin: 10px 0; padding-inline-start: 22px; line-height: 1.6; }
 .t-guide li { margin-bottom: 6px; }
+
+/* "קלוט אותו" – מאמן חדש אצל נדב (29/12/2026) */
+.btn.hot { background: #ff1a1a; border-color: #ff1a1a; color: #fff; font-weight: 800; box-shadow: 0 0 0 4px rgba(255, 26, 26, .18); }
+.card.intake { border-inline-start: 4px solid #ff1a1a; }
+.intake-btns { gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; }

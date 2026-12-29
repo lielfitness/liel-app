@@ -117,7 +117,12 @@ function onbResponsesSheet_(ss) {
   return ss.getSheets().filter(function (x) { return x.getFormUrl && x.getFormUrl(); })[0] || ss.getSheets()[0];
 }
 
-function onbRows_() {
+// מאמן של נדב (29/12/2026): סקריפט הקליטה כותב בקישור הווטסאפ סימון במקום הקישור ליומן של נדב → נדב שולח, וליאל לא מקבל קישור
+const ONB_NADAV_MARK_ = encodeURIComponent('{{NADAV_BOOKING}}');
+function onbNadavWa_(wa) { return String(wa || '').indexOf(ONB_NADAV_MARK_) >= 0; }
+
+/** raw = עם הקישור כמו שנכתב (רק לשימוש פנימי של Trainer.gs) */
+function onbRows_(raw) {
   const ss = onbSs_();
   const sh = ss.getSheetByName(ONB_TAB_);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -126,7 +131,7 @@ function onbRows_() {
     const steps = ONB_STEPS_.map(function (s) { return { k: s[0], label: s[1], value: r[ONB_COLS_[s[0]]] }; });
     const failed = steps.filter(function (s) { return /נכשל/.test(s.value); }).map(function (s) { return s.label; });
     return { at: r[0], rid: r[1], test: r[2] === 'כן', name: r[3], email: r[4], phone: r[5], track: r[6],
-      steps: steps, failed: failed, fileUrl: r[12], wa: r[13], errors: r[14] };
+      steps: steps, failed: failed, fileUrl: r[12], wa: !raw && onbNadavWa_(r[13]) ? '' : r[13], nadav: onbNadavWa_(r[13]), errors: r[14] };
   }).reverse();
 }
 
@@ -179,7 +184,7 @@ function onbNotifInfo_(list) {
   const hit = cache.get(ONB_INFO_CACHE_);
   if (hit) rows = JSON.parse(hit);
   else {
-    rows = onbRows_().map(function (r) { return { rid: r.rid, name: r.name, email: r.email, track: r.track, test: r.test, failed: r.failed, wa: r.wa, fileUrl: r.fileUrl, errors: r.errors }; });
+    rows = onbRows_().map(function (r) { return { rid: r.rid, name: r.name, email: r.email, track: r.track, test: r.test, failed: r.failed, wa: r.wa, nadav: r.nadav, fileUrl: r.fileUrl, errors: r.errors }; });
     try { cache.put(ONB_INFO_CACHE_, JSON.stringify(rows), 60); } catch (e) { /* */ }
   }
   const pend = onbPending_();
@@ -195,7 +200,7 @@ function onbNotifInfo_(list) {
       r = rows.filter(function (x) { return x.name && String(n.title).indexOf(x.name) >= 0; })[0] || null;
     }
     if (!r && !p) return n;
-    const onb = r ? { rid: r.rid, name: r.name, test: r.test, failed: r.failed, wa: r.wa, fileUrl: r.fileUrl, errors: r.errors }
+    const onb = r ? { rid: r.rid, name: r.name, test: r.test, failed: r.failed, wa: r.wa, nadav: r.nadav, fileUrl: r.fileUrl, errors: r.errors }
       : { rid: p.rid, name: p.name, test: !!p.test, pending: true };
     return Object.assign({}, n, { onb: onb });
   });
@@ -292,7 +297,7 @@ function onbPopupScan_() {
     const it = onbItem_(r);
     writeJsonProp_('ONB_POPUPS', readJsonProp_('ONB_POPUPS', []).concat([it.pop]).slice(-10));
     // Push (גם כשהאפליקציה סגורה); לחיצה פותחת את האפליקציה על הפופ-אפ. אותו קישור כמו התראת הקליטה – שורה אחת בפעמון.
-    notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(r[1]) }, { noQuiet: true, replaceLink: true });
+    notify_('onboard', { title: it.title, text: onbPushText_(it.pop), link: onbLink_(r[1]) }, { noQuiet: true, replaceLink: true });
     onbTrainerNotify_(r);
     onbTiming_(r[1], { push: Date.now(), name: it.pop.name, via: 'בדיקת גיבוי' });
   });
@@ -315,14 +320,29 @@ function onbClaim_(rid) {
 function onbTrainerNotify_(r) {
   try {
     const ops = String(r[ONB_COLS_.ops] || '');
-    if (r[ONB_COLS_.test] === 'כן' || !/^נוסף/.test(ops) || ops.indexOf('מלווה: נדב') < 0) return 0;
-    const k = 'tcoach|' + r[ONB_COLS_.rid];
-    if (alreadySent_(k)) return 0;
-    markSent_(k);
-    trainerCallAdd_(String(r[ONB_COLS_.name] || '').trim(), 'קליטה');   // שיחת פתיחה (14/12/2026)
-    return notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + String(r[ONB_COLS_.name] || '').trim(), text: 'נקלט/ה עכשיו. לקבוע שיחת פתיחה - הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
+    if (r[ONB_COLS_.test] === 'כן') return 0;
+    const name = String(r[ONB_COLS_.name] || '').trim();
+    const intake = onbNadavWa_(r[ONB_COLS_.wa]);   // נדב שולח את הודעת הקליטה (29/12/2026)
+    const added = /^נוסף/.test(ops) && ops.indexOf('מלווה: נדב') >= 0;
+    if (!added && !(intake && /^כבר קיים/.test(ops))) return 0;   // "כבר קיים" + סימון = הרצה חוזרת של מאמן שלו
+    if (added) {
+      const k = 'tcoach|' + r[ONB_COLS_.rid];
+      if (alreadySent_(k)) return 0;
+      markSent_(k);
+      CacheService.getScriptCache().remove('coach_v1');
+      trainerCallAdd_(name, 'קליטה');   // שיחת פתיחה (14/12/2026)
+    }
+    if (intake) {
+      // בלי קובץ – "קלוט אותו" עוד לא מופיע, וההתראה תצא אחרי הרצה חוזרת שהצליחה. פעם אחת לכל קליטה.
+      if (!String(r[ONB_COLS_.fileUrl] || '').trim()) return 0;
+      const ki = 'tintake|' + String(r[ONB_COLS_.email] || '').trim().toLowerCase();
+      if (!added && alreadySent_(ki)) return 0;
+      markSent_(ki);
+    }
+    return notify_('trainer_coach', { title: '🤝 מאמן חדש שויך אליך - ' + name, text: intake ? 'לשלוח הודעת קליטה - "קלוט אותו" במסך "המאמנים שלי"' : 'נקלט/ה עכשיו. לקבוע שיחת פתיחה - הפרטים ב"המאמנים שלי"', link: '#/tcoach' });
   } catch (e) { console.warn('onbTrainerNotify_: ' + e); return 0; }
 }
+function onbPushText_(pop) { return pop.nadav ? 'לחיצה - הסיכום. נדב שולח את ההודעה בווטסאפ' : 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ'; }
 /** שורת סטטוס → פריט פופ-אפ + כותרת ההתראה */
 function onbItem_(r) {
   const test = r[ONB_COLS_.test] === 'כן';   // קליטת בדיקה (🧪) – גם היא מקפיצה פופ-אפ, מסומן "בדיקה"
@@ -335,7 +355,7 @@ function onbItem_(r) {
   const summary = (!pending && r[ONB_COLS_.summary]) || ['קליטת מאמן: ' + name + ' (' + r[ONB_COLS_.track] + ')', 'מייל: ' + r[ONB_COLS_.email] + ' | טלפון: ' + r[ONB_COLS_.phone],
     'אתר (Wix): ' + st('wix'), 'תכניות: ' + st('prog'), 'קובץ שיטס: ' + (r[ONB_COLS_.fileUrl] || st('file')), 'שיתוף: ' + st('share'), 'גיליון תפעול: ' + st('ops'),
     r[ONB_COLS_.errors] ? 'שגיאות: ' + r[ONB_COLS_.errors] : ''].filter(String).join('\n');
-  return { pop: { rid: r[1], name: name, track: r[ONB_COLS_.track], wa: r[ONB_COLS_.wa], fileUrl: r[ONB_COLS_.fileUrl], summary: summary, failed: failed, pending: pending, at: Date.now() },
+  return { pop: { rid: r[1], name: name, track: r[ONB_COLS_.track], wa: onbNadavWa_(r[ONB_COLS_.wa]) ? '' : r[ONB_COLS_.wa], nadav: onbNadavWa_(r[ONB_COLS_.wa]), fileUrl: r[ONB_COLS_.fileUrl], summary: summary, failed: failed, pending: pending, at: Date.now() },
     title: (pending ? '⏳ ' + name + ' - קליטה בתהליך...' : (failed.length ? '⚠️ ' : '✅ ') + name + ' נקלט/ה' + (failed.length ? ' - נכשל: ' + failed.join(', ') : '')) };
 }
 /** הפופ-אפים הפתוחים (לאפליקציה, עם ההתראות) */
@@ -356,7 +376,7 @@ function onbPopups_() {
       if (it.pop.pending && it.pop.summary === p.summary) return;
       it.pop.at = p.at;
       pops[pops.indexOf(p)] = it.pop; changed = true;
-      if (!it.pop.pending) notify_('onboard', { title: it.title, text: 'לחיצה - הסיכום ושליחת הלינקים בווטסאפ', link: onbLink_(p.rid) }, { noPush: true, noQuiet: true, replaceLink: true });
+      if (!it.pop.pending) notify_('onboard', { title: it.title, text: onbPushText_(it.pop), link: onbLink_(p.rid) }, { noPush: true, noQuiet: true, replaceLink: true });
     });
     if (changed) writeJsonProp_('ONB_POPUPS', pops);
   } catch (e) { console.warn('onbPopups refresh: ' + e); }

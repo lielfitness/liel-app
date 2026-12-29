@@ -83,6 +83,7 @@ const ACTIONS = {
   // 14/12/2026: "נקה" ב-3 שבועות (רק אצלו), שיחות פתיחה, הפניית מאמן (ליד), העלאת סרטון עדות לדרייב
   trainerGapHide: { roles: ['admin', 'trainer'], fn: actionTrainerGapHide_ },
   trainerCall:    { roles: ['admin', 'trainer'], fn: actionTrainerCall_ },
+  trainerIntake:  { roles: ['admin', 'trainer'], fn: actionTrainerIntake_ },   // הודעת הקליטה של נדב (29/12/2026)
   trainerRefer:   { roles: ['admin', 'trainer'], fn: actionTrainerRefer_ },
   trainerUploadStart: { roles: ['admin', 'trainer'], fn: actionTrainerUploadStart_ },
   trainerUploadChunk: { roles: ['admin', 'trainer'], fn: actionTrainerUploadChunk_ },
