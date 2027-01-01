@@ -88,9 +88,9 @@ function computeCoachGap_(force) {
   const rows = [];
   coaches.forEach(function (c) {
     if (!(c.left > 0)) return;
-    const ems = c.email.toLowerCase().split(/[,;\s]+/).filter(function (x) { return x.indexOf('@') > 0; });
-    const key = gapNorm_(c.name);
-    const mine = events.filter(function (e) { return e.emails.some(function (x) { return ems.indexOf(x) >= 0; }) || (e.name && e.name === key); });
+    const ems = (c.email + ',' + (c.alias || '')).toLowerCase().split(/[,;\s]+/).filter(function (x) { return x.indexOf('@') > 0; });
+    const keys = [c.name].concat(String(c.alias || '').split(/[,;\n]+/)).map(gapNorm_).filter(Boolean);   // גם הכינויים (01/01/2027)
+    const mine = events.filter(function (e) { return e.emails.some(function (x) { return ems.indexOf(x) >= 0; }) || (e.name && keys.indexOf(e.name) >= 0); });
     const past = mine.filter(function (e) { return e.t < now; }).map(function (e) { return e.t; });
     const fut = mine.filter(function (e) { return e.t >= now; }).map(function (e) { return e.t; });
     const last = past.length ? Math.max.apply(null, past) : null;

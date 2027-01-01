@@ -58,6 +58,8 @@ const ACTIONS = {
   finRemoveManual:{ roles: ['admin'], fn: actionFinRemoveManual_ },
   debtClear:      { roles: ['admin'], fn: actionDebtClear_ },
   lateClear:      { roles: ['admin'], fn: actionLateClear_ },
+  unidAssign:     { roles: ['admin'], fn: actionUnidAssign_ },
+  unidDismiss:    { roles: ['admin'], fn: actionUnidDismiss_ },
   gapClear:       { roles: ['admin'], fn: actionGapClear_ },
   coachAdd:       { roles: ['admin'], fn: actionCoachAdd_ },
   coachMinus:     { roles: ['admin'], fn: actionCoachMinus_ },
@@ -414,7 +416,7 @@ function opDupOut_(dup, ctx) {
 const BATCH_OK_ = { updateLead: 1, markAttempt: 1, undo: 1, redo: 1, coachAdd: 1, coachMinus: 1,
   lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, coachEdit: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
   finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1, reminderSave: 1, reminderSet: 1,
-  remCatSave: 1, remCatDelete: 1 };
+  unidAssign: 1, unidDismiss: 1, remCatSave: 1, remCatDelete: 1 };
 /**
  * פעולות שנכנסו לתור במכשיר (גרסה 48): אותה פעולה (אותו opId) מבוצעת פעם אחת בלבד –
  * גם אם הגיעה פעמיים (שליחה ביציאה מהאפליקציה בזמן שהבקשה המקורית עוד רצה, או שליחה חוזרת בפתיחה).
@@ -422,7 +424,7 @@ const BATCH_OK_ = { updateLead: 1, markAttempt: 1, undo: 1, redo: 1, coachAdd: 1
  */
 const OP_ONCE_ = { lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, coachEdit: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
   finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1, reminderSave: 1, reminderSet: 1,
-  remCatSave: 1, remCatDelete: 1 };
+  unidAssign: 1, unidDismiss: 1, remCatSave: 1, remCatDelete: 1 };
 function runAction_(action, req, ctx) {
   const fn = ACTIONS[action].fn;
   if (!OP_ONCE_[action] || !req.opId) return fn(req, ctx);

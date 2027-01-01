@@ -49,11 +49,13 @@ function coachesData_(fresh) {
   const cs = finTab_(ss, 'coaches');
   const coaches = [];
   // עמודה G "מלווה" (ריק = ליאל) – 13/12/2026. עמודה E (סכום) לא נשמרת כאן.
-  // קוראים רק עמודות שקיימות בגיליון (עד G). אם אין עמודה G - כולם של ליאל
-  if (cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, Math.min(7, cs.getMaxColumns())).getValues().forEach(function (r, i) {
+  // קוראים רק עמודות שקיימות בגיליון (עד H). אם אין עמודה G - כולם של ליאל. H "כינויים" (01/01/2027) - רק אם זו הכותרת
+  const cv = cs.getRange(1, 1, Math.max(cs.getLastRow(), 1), Math.min(ALIAS_COL_, cs.getMaxColumns())).getValues();
+  const hasAlias = String(cv[0][ALIAS_COL_ - 1] || '').trim() === ALIAS_HEAD_;
+  cv.slice(1).forEach(function (r, i) {
     if (!String(r[0]).trim()) return;
     coaches.push({ row: i + 2, name: String(r[0]).trim(), email: String(r[1] || '').trim(), pkg: r[2] === '' ? null : Number(r[2]), left: r[3] === '' ? null : Number(r[3]),
-      mentor: String(r[6] || '').trim() === 'נדב' ? 'נדב' : '' });
+      mentor: String(r[6] || '').trim() === 'נדב' ? 'נדב' : '', alias: hasAlias ? String(r[ALIAS_COL_ - 1] || '').trim() : '' });
   });
   const log = finTab_(ss, 'log');
   const meetings = [];
@@ -98,6 +100,7 @@ function actionCoaches_(req, ctx) {
     coaches: d.coaches,
     meetings: d.meetings.map(function (m) { return { id: m.id, at: m.at, date: m.date, time: m.time, email: m.email, coach: m.coach, status: m.status, charged: m.charged, mark: m.mark, left: m.left, mentor: m.mentor }; }),
     late: d.late.filter(function (m) { return !cleared[m.id] && m.charged === 'לא'; }),
+    unid: unidList_(d),
     phones: phones,
     online: onlineEnsure_(),
     tracks: onbTracks_(),
@@ -205,7 +208,7 @@ function archiveRow_(ss, tab, head, vals, ctx) {
   const same = vals.every(function (v, i) { return String(v instanceof Date ? v.getTime() : v) === String(back[i] instanceof Date ? back[i].getTime() : back[i]); });
   if (!same) throw apiError_('SERVER', 'העותק לארכיון לא נשמר כמו שצריך - לא מחקתי');
 }
-/** מחיקת מאמן מ"תפעול" לארכיון. רק תאים A–D של המאמן (E–F בתפעול הם רשימה נפרדת – לא נוגעים) */
+/** מחיקת מאמן מ"תפעול" לארכיון: A–D של המאמן, וגם G (מלווה) ו-H (כינויים) - שלא יזוזו למאמן אחר (01/01/2027). E–F הם רשימה נפרדת – לא נוגעים */
 function actionCoachDelete_(req, ctx) {
   const name = String(req.name || '').trim();
   if (!name) throw apiError_('BAD_REQUEST', 'חסר שם');
@@ -218,8 +221,16 @@ function actionCoachDelete_(req, ctx) {
     for (let i = 0; i < vals.length; i++) if (String(vals[i][0]).trim() === name) { row = i + 2; break; }
     if (!row) throw apiError_('NOT_FOUND', 'המאמן לא נמצא בתפעול - אולי כבר נמחק');
     if (req.email && String(vals[row - 2][1]).toLowerCase().indexOf(String(req.email).toLowerCase()) < 0) throw apiError_('STALE', 'השורה בתפעול השתנתה - לא מחקתי');
+    const w = Math.min(ALIAS_COL_, sh.getMaxColumns()), extra = w >= 7 ? sh.getRange(row, 7, 1, w - 6).getValues()[0] : [];
     archiveRow_(ss, COACH_ARCH_TAB_, sh.getRange(1, 1, 1, 4).getValues()[0], vals[row - 2], ctx);
+    if (extra.some(String)) {   // בארכיון: G-H אחרי "נמחק ע\"י", רק כשיש מה לשמור
+      const ar = ss.getSheetByName(COACH_ARCH_TAB_);
+      ar.getRange(1, 7, 1, 2).setValues([['מלווה', ALIAS_HEAD_]]);
+      ar.getRange(ar.getLastRow(), 7, 1, extra.length).setValues([extra]);
+      SpreadsheetApp.flush();
+    }
     sh.getRange(row, 1, 1, 4).deleteCells(SpreadsheetApp.Dimension.ROWS);
+    if (extra.length) sh.getRange(row, 7, 1, extra.length).deleteCells(SpreadsheetApp.Dimension.ROWS);
   });
   CacheService.getScriptCache().removeAll(['coach_v1']);
   return { ok: true };
@@ -276,9 +287,11 @@ function nadavListRebuild_(ops) {
   if (!id) return -1;
   const all = [];
   const n = ops.getLastRow() - 1;
-  if (n > 0 && ops.getMaxColumns() >= 7) ops.getRange(2, 1, n, 7).getValues().forEach(function (r) {
+  const w = Math.min(ALIAS_COL_, ops.getMaxColumns());
+  const hasAlias = w >= ALIAS_COL_ && String(ops.getRange(1, ALIAS_COL_).getValue()).trim() === ALIAS_HEAD_;
+  if (n > 0 && w >= 7) ops.getRange(2, 1, n, w).getValues().forEach(function (r) {
     if (!String(r[0]).trim() || String(r[6]).trim() !== 'נדב') return;
-    String(r[1] || '').toLowerCase().split(/[,;\s]+/).forEach(function (e) { if (e.indexOf('@') > 0 && all.indexOf(e) < 0) all.push(e); });
+    (String(r[1] || '') + ',' + (hasAlias ? r[ALIAS_COL_ - 1] : '')).toLowerCase().split(/[,;\s]+/).forEach(function (e) { if (e.indexOf('@') > 0 && all.indexOf(e) < 0) all.push(e); });
   });
   all.sort();
   const sh = SpreadsheetApp.openById(id).getSheets()[0];

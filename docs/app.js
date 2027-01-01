@@ -225,7 +225,7 @@
   const PERF_LOCAL = { updateLead: 1, markAttempt: 1, undo: 1, redo: 1 };
   // פעולות שכותבות לשרת: בזמן שהן בדרך מופיע "שומר…", האפליקציה לא נטענת מחדש לגרסה חדשה, ו-🔄 מחכה להן.
   // (שמירות של לידים, ↶/↷ ומאמנים – מסומנות כבר במקום אחר)
-  const WRITE_ACTIONS = { lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
+  const WRITE_ACTIONS = { unidAssign: 1, unidDismiss: 1, lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
     finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1,
     addLead: 1, deleteLead: 1, cancelZoom: 1, pendingBooking: 1, runMeetings: 1, onboard: 1, onboardRerun: 1 };
   // ---------- חיבור: קריאות (לא שמירות) – הגבלת זמן, ניסיון חוזר לבד, ושורה אפורה רק אחרי 3 כישלונות ----------
@@ -281,7 +281,7 @@
     p.then(syncEnd, syncEnd);
     return p;
   }
-  const WRITE_LABELS = { lateClear: 'נקה - ביטול מאוחר', gapClear: 'נקה - 3 שבועות בלי פגישה', debtClear: 'נקה - חייבים', anomClear: 'נקה - חריג', invClear: 'נקה - התאמת חשבוניות', coachDelete: 'מחיקת מאמן',
+  const WRITE_LABELS = { unidAssign: 'פגישה לא מזוהה - שיוך', unidDismiss: 'פגישה לא מזוהה - לא שייך לאף מאמן', lateClear: 'נקה - ביטול מאוחר', gapClear: 'נקה - 3 שבועות בלי פגישה', debtClear: 'נקה - חייבים', anomClear: 'נקה - חריג', invClear: 'נקה - התאמת חשבוניות', coachDelete: 'מחיקת מאמן',
     lateCharge: 'סימון לחיוב / ביטול סימון', coachEdit: 'עריכת מאמן', coachRenew: 'חידוש חבילה', finDecide: 'עסקי / פרטי', finAddIncome: 'הכנסה ידנית', finAddExpense: 'הוצאה ידנית',
     finRemoveManual: 'מחיקת תנועה ידנית', online: 'מתאמני אונליין', assignZoom: 'שיוך זום', dismissZoom: 'התעלמות מזום' };
   /** פעולה שכותבת לשרת (לא שמירת ליד): נכנסת לתור – נשלחת גם אם האפליקציה נסגרת, ומבוצעת בשרת פעם אחת (opId) */
@@ -307,7 +307,7 @@
    */
   // רק פעולות שהשרת מבצע "פעם אחת" לפי opId (OP_ONCE_ ב-server/src/Main.gs) מקבלות ניסיון חוזר אוטומטי.
   // פעולה חדשה שלא ברשימה – בלי ניסיון חוזר (שגיאת רשת מוצגת מיד), עד שתתווסף גם לכאן וגם ל-OP_ONCE_ בשרת.
-  const NET_RETRY_OK = { lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
+  const NET_RETRY_OK = { unidAssign: 1, unidDismiss: 1, lateClear: 1, gapClear: 1, debtClear: 1, anomClear: 1, invClear: 1, coachDelete: 1, lateCharge: 1, coachRenew: 1, finDecide: 1,
     finAddIncome: 1, finAddExpense: 1, finRemoveManual: 1, online: 1, assignZoom: 1, dismissZoom: 1, reminderSave: 1, reminderSet: 1,
     remCatSave: 1, remCatDelete: 1 };
   async function writeNetRetry(action, p) {
@@ -2720,6 +2720,7 @@
           </div>
           ${m.mark ? '<button class="btn small ghost" data-charge="0">לבטל סימון</button>' : '<button class="btn small danger" data-charge="1">לחייב</button><button class="btn small ghost" data-clear>נקה</button>'}
         </div>`).join('')}</div>` : (Object.keys(lateUndo).some((id) => undoLive('late', id)) ? '' : '<div class="card muted">אין ביטולים מאוחרים</div>')}
+      ${unidSectionHtml(d)}
       ${gapSectionHtml(d)}
       <div class="row" style="margin:16px 0 6px;align-items:center;flex-wrap:wrap;gap:6px">
         <div class="grow"><div class="section-title" style="margin:0">מאמנים בליווי</div>${d.count ? (d.count.error ? `<div class="small coach-count" style="color:var(--warn)">⚠️ ${esc(d.count.error)}</div>` : `<div class="muted small coach-count">מאמנים ובוגרי ליווי - <b>${d.count.total}</b></div>`) : ''}${meetCountHtml(d.meet)}</div>
@@ -2765,10 +2766,75 @@
       const c = row.querySelector('[data-clear]');
       if (c) c.onclick = () => clearLate(m);
     });
+    bindUnid(d);
     $app.querySelectorAll('[data-unclear]').forEach((b) => { b.onclick = () => unclearLate(b.dataset.unclear); });
     $app.querySelectorAll('[data-orm]').forEach((b) => { b.onclick = () => onlineRemove(online[Number(b.dataset.orm)]); });
     $app.querySelectorAll('[data-cdel]').forEach((b) => { b.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); coachDelete((d.coaches || []).find((x) => x.name === b.dataset.cdel)); }; });
     $app.querySelector('[data-act="online-add"]').onclick = onlineAdd;
+  }
+
+  // ---------- פגישות לא מזוהות (01/01/2027) – ליאל בלבד ----------
+  const unidUndo = {};   // id → הפגישה שסומנה "לא שייך לאף מאמן" מהמסך הזה
+  function unidSectionHtml(d) {
+    const list = (d.unid || []).filter((m) => !unidUndo[m.id]);
+    const undone = Object.keys(unidUndo).filter((id) => undoLive('unid', id));
+    return `<div class="section-title">פגישות לא מזוהות${list.length ? ` - ${list.length} מחכות לאישור` : ''}</div>
+      ${undone.map((id) => `<div class="card mrow decided"><div class="grow small">לא שייך לאף מאמן: <b>${esc(unidUndo[id].name || 'בלי שם')}</b> · ${esc(unidUndo[id].date)}</div><button class="btn small ghost" data-unid-undo="${esc(id)}">↶ ביטול</button></div>`).join('')}
+      ${list.length ? `<div class="mlist">${list.map((m) => { const s = (m.suggest || [])[0]; return `
+        <div class="card late-open" data-unid="${esc(m.id)}">
+          <b>${esc(m.name || 'בלי שם')}</b>${m.mentor ? ' <span class="pill mentor-pill">נדב</span>' : ''}
+          <div class="muted small">${esc(m.date)} ${esc(m.time)}${m.email ? ` · <span class="ltr-text">${esc(m.email)}</span>` : ''}</div>
+          <div class="small">${m.status && m.status !== 'לא נמצא בגיליון' ? esc(m.status) + '. ' : ''}${s ? `הכי קרוב: <b>${esc(s.name)}</b> (${esc(s.why)})` : 'לא נמצא מאמן דומה'}</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+            ${s ? '<button class="btn small" data-u="yes">כן, זה המאמן</button>' : ''}
+            <button class="btn small secondary" data-u="other">מאמן אחר</button>
+            <button class="btn small ghost" data-u="no">לא שייך לאף מאמן</button>
+          </div>
+        </div>`; }).join('')}</div>` : undone.length ? '' : '<div class="card muted">אין פגישות לא מזוהות</div>'}`;
+  }
+  function bindUnid(d) {
+    $app.querySelectorAll('[data-unid]').forEach((row) => {
+      const m = (d.unid || []).find((x) => x.id === row.dataset.unid);
+      row.querySelectorAll('[data-u]').forEach((b) => { b.onclick = () => (b.dataset.u === 'yes' ? unidConfirm(m, m.suggest[0].name) : b.dataset.u === 'other' ? unidPick(d, m) : unidDismiss(m)); });
+    });
+    $app.querySelectorAll('[data-unid-undo]').forEach((b) => { b.onclick = () => unidRestore(b.dataset.unidUndo); });
+  }
+  function unidPick(d, m) {
+    const first = (m.suggest || []).map((s) => s.name);
+    const names = first.concat((d.coaches || []).filter((c) => !m.mentor || c.mentor === m.mentor).map((c) => c.name).filter((n) => !first.includes(n)).sort((a, b) => a.localeCompare(b, 'he')));
+    const sh = openSheet(`<div class="row"><b class="grow">של מי הפגישה?</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="small">${esc(m.name || 'בלי שם')} · ${esc(m.date)} ${esc(m.time)}</div>
+      <select id="un-sel" aria-label="בחירת מאמן"><option value="">בחירת מאמן</option>${names.map((n) => `<option>${esc(n)}</option>`).join('')}</select>
+      <div class="row"><button class="btn grow" data-ok>המשך</button><button class="btn ghost" data-x>ביטול</button></div>`);
+    sh.el.querySelector('[data-ok]').onclick = () => { const n = sh.el.querySelector('#un-sel').value; if (!n) return toast('צריך לבחור מאמן', true); sh.close(); unidConfirm(m, n); };
+  }
+  function unidConfirm(m, name) {
+    confirmSheet('שיוך פגישה', `<div><b>${esc(m.name || 'בלי שם')}</b> · ${esc(m.date)} ${esc(m.time)}</div>
+      <div class="small">תרד עכשיו פגישה אחת מהחבילה של <b>${esc(name)}</b>, ושם או מייל שעוד לא מוכרים יישמרו ככינוי, כדי שבפעם הבאה היא תזוהה לבד.</div>`, 'לאשר ולהוריד', () => {
+      const snap = JSON.stringify(store.get('coaches'));
+      patchStore('coaches', (dd) => { dd.unid = (dd.unid || []).filter((x) => x.id !== m.id); });
+      redrawStage2();
+      sendWrite('unidAssign', { id: m.id, name }).then((r) => {
+        patchStore('coaches', (dd) => { const c = dd.coaches.find((x) => x.name === name); if (c && r.left != null) c.left = r.left; });
+        redrawStage2(); markDerivedStale(); refreshStage2('coaches');
+        toast(`ירדה פגישה ל${name} ✓ - נשארו ${r.left}` + ((r.aliases || []).length ? ' · הכינוי נשמר' : ' · לא נוסף כינוי חדש'));
+      }).catch((e) => { store.set('coaches', JSON.parse(snap)); redrawStage2(); toast('לא בוצע: ' + e.message, true); });
+    });
+  }
+  function unidDismiss(m) {
+    unidUndo[m.id] = m; undoMark('unid', m.id);
+    redrawStage2();
+    sendWrite('unidDismiss', { id: m.id, desc: m.name }).then(() => { patchStore('coaches', (dd) => { dd.unid = (dd.unid || []).filter((x) => x.id !== m.id); }); toast('סומן: לא שייך לאף מאמן ✓'); markDerivedStale(); })
+      .catch((e) => { delete unidUndo[m.id]; redrawStage2(); toast('לא נשמר: ' + e.message, true); });
+  }
+  function unidRestore(id) {
+    const m = unidUndo[id];
+    if (!m) return;
+    delete unidUndo[id];
+    patchStore('coaches', (dd) => { if (!(dd.unid || []).some((x) => x.id === id)) dd.unid = (dd.unid || []).concat([m]).sort((a, b) => b.at - a.at); });
+    redrawStage2();
+    sendWrite('unidDismiss', { id, undo: true, desc: m.name }).then(() => { toast('↶ חזר לרשימה'); markDerivedStale(); })
+      .catch((e) => { unidUndo[id] = m; redrawStage2(); toast('לא בוצע: ' + e.message, true); });
   }
 
   function runMeetings(btn) {
@@ -2871,7 +2937,7 @@
     shell(c.name, `
       <div class="card">
         <div class="row" style="align-items:center">
-          <div class="grow"><h2 style="margin:0">${esc(c.name)} <button class="icon-btn" data-act="coach-edit" aria-label="עריכה" title="עריכת שם / מייל">✏️</button></h2><div class="muted small ltr-text">${esc(c.email)}</div></div>
+          <div class="grow"><h2 style="margin:0">${esc(c.name)} <button class="icon-btn" data-act="coach-edit" aria-label="עריכה" title="עריכת שם / מייל">✏️</button></h2><div class="muted small ltr-text">${esc(c.email)}</div>${c.alias ? `<div class="muted small">כינויים: ${esc(c.alias)}</div>` : ''}</div>
           <div class="left-big ${leftCls(c)}"><div class="num">${c.left == null ? '—' : c.left}</div><div class="lbl">${c.left != null && c.left <= 0 ? 'החבילה הסתיימה' : 'נשארו מתוך ' + (c.pkg == null ? '—' : c.pkg)}</div></div>
         </div>
         <div class="quick" style="margin-top:10px">
