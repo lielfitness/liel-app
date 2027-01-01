@@ -54,7 +54,7 @@ def private_config():
         stop('חסר server/src/LocalConfig.gs, אי אפשר לבדוק מול הערכים הפרטיים')
     t = open(p, encoding='utf-8').read()
     pub = set(re.findall(r"(?:clientId|appUrl):\s*'([^']+)'", t))
-    vals = {v for v in re.findall(r"'([^'\n]{6,})'", t) if re.search(r'\d|@|://', v) and v not in pub and not re.match(r'^\d{4}-\d\d-\d\d', v)}
+    vals = {v for v in re.findall(r"'([^'\n]{6,})'", t) if re.search(r'\d|@|://', v) and v not in pub and not re.match(r'^\d{4}-\d\d(-\d\d)?$', v)}
     m = re.search(r'\bpay:\s*\{(.*?)\n  \}', t, re.S)
     body = re.sub(r"'[^']*'", '', m[1]) if m else ''
     tiers = [int(x) for x in re.findall(r'\[\s*\d+\s*,\s*(\d+)\s*\]', body)]

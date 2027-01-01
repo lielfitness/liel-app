@@ -1575,6 +1575,34 @@
     });
   }
 
+  // ---------- "לא רלוונטי": סיבה חובה (01/01/2027). השרת בודק שוב ורושם מי, מתי ולמה ----------
+  const IRR = 'לא רלוונטי', IRR_OTHER = 'אחר';
+  const IRR_REASONS = ['לא מאמן/ת ולא בהסמכה', 'מספר שגוי או לא קיים', 'ליד כפול', 'ביקש/ה להסיר', IRR_OTHER];
+  function askIrr(lead, onOk, onCancel) {
+    let reason = '', done = false;
+    const sh = openSheet(`
+      <div class="row"><b class="grow">למה ${esc(lead.name || 'הליד')} לא רלוונטי?</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
+      <div class="irr-opts">${IRR_REASONS.map((r) => `<button type="button" class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+      <div class="field" id="irr-note-wrap" hidden><label for="irr-note">הסבר (חובה)</label><input id="irr-note" autocomplete="off" maxlength="300"></div>
+      <div class="notice small" id="irr-warn" hidden></div>
+      <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>לסמן לא רלוונטי</button><button class="btn ghost" data-x>ביטול</button></div>`);
+    const q = (x) => sh.el.querySelector(x);
+    sh.el.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => {
+      reason = b.dataset.r;
+      sh.el.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', x === b));
+      q('#irr-note-wrap').hidden = reason !== IRR_OTHER; q('#irr-warn').hidden = true;
+      if (reason === IRR_OTHER) q('#irr-note').focus();
+    }; });
+    sh.el.addEventListener('click', (e) => { if (!done && !sh.el.isConnected && onCancel) { done = true; onCancel(); } });
+    q('[data-ok]').onclick = () => {
+      const note = reason === IRR_OTHER ? q('#irr-note').value.trim() : '';
+      const bad = (m) => { const w = q('#irr-warn'); w.hidden = false; w.textContent = m; };
+      if (!reason) return bad('צריך לבחור סיבה');
+      if (reason === IRR_OTHER && note.length < 2) return bad('חובה לכתוב הסבר');
+      done = true; sh.close(); onOk({ reason, reasonNote: note });
+    };
+  }
+
   function bindGrid(root) {
     const leadOf = (el) => {
       const row = el.closest('.g-row[data-id]');
@@ -1606,7 +1634,9 @@
         sel.value = lead.status;
         return;
       }
-      rowSave(lead, 'updateLead', { fields: { status: sel.value } }).catch(() => { sel.value = lead.status; });
+      const save = (why) => rowSave(lead, 'updateLead', Object.assign({ fields: { status: sel.value } }, why)).catch(() => { sel.value = lead.status; });
+      if (sel.value === IRR) return askIrr(lead, (why) => { sel.value = IRR; save(why); }, () => { sel.value = sk(lead) || lead.status; });
+      save();
     });
 
     // הערות של שי / עיקרי שיחה: שורה אחת שמתרחבת בלחיצה, נשמר כשיוצאים מהשדה
@@ -2225,11 +2255,15 @@
       const fields = collect();
       if (!Object.keys(fields).length) return;
       if (fields.status === 'Ghosting' && !confirm('לסמן Ghosting? הליד יועתק גם ללשונית הגוסטינג.')) return;
-      cardDirty = () => false;
-      optimistic(lead, 'updateLead', { fields }, {
-        onChange: (l, why) => { if (why === 'local') renderLead(l); else redraw(l); },
-        onOk: () => { afterClosed(lead, { fields }); },
-      });
+      const save = (why) => {
+        cardDirty = () => false;
+        optimistic(lead, 'updateLead', Object.assign({ fields }, why), {
+          onChange: (l, w) => { if (w === 'local') renderLead(l); else redraw(l); },
+          onOk: () => { afterClosed(lead, { fields }); },
+        });
+      };
+      if (fields.status === IRR && sk(lead) !== IRR) return askIrr(lead, save);
+      save();
     };
 
     const guardDirty = () => !Object.keys(collect()).length || confirm('יש שינויים שלא נשמרו בטופס. להמשיך בלי לשמור אותם?');
@@ -2376,6 +2410,68 @@
     if (/^לא/.test(t)) return { kind: 'no', amount: 0 };
     const m = t.match(/(\d+)/); return { kind: 'yes', amount: m ? Number(m[1]) : null };
   }
+  // ---------- בונוס המרה (01/01/2027): אותו חישוב כמו בשרת (Conv.gs). חודש שננעל – תמיד מהשרת ----------
+  const CONV_LOCK_HOUR = 12;   // 1 לחודש שאחריו, כמו בשרת
+  const convLockAt = (month) => { const p = month.split('-').map(Number); return new Date(p[0], p[1], 1, CONV_LOCK_HOUR, 0, 0); };
+  function convLocal(leads, month, pay, cached) {
+    const p = pay.conv;
+    if (!p || month < p.from || month > monthKeyNow(0)) return null;
+    if ((cached.conv && cached.conv.locked) || Date.now() >= convLockAt(month).getTime()) return cached.conv || null;
+    const list = leads.filter((l) => !l._pending && sk(l) !== IRR);
+    const relevant = list.filter((l) => l.entry && String(l.entry).slice(0, 7) === month).length;
+    const held = list.filter((l) => l.zoomDate && String(l.zoomDate).slice(0, 7) === month && SAL_COUNTED.includes(String(l.zoomResult || '').trim())).length;
+    const tier = p.tiers.filter((t) => relevant > 0 && held * 100 >= t[0] * relevant).length, next = p.tiers[tier];
+    return { month, held, relevant, pct: relevant ? held / relevant * 100 : null, tier, amount: tier ? p.tiers[tier - 1][1] : 0,
+      next: next ? { pct: next[0], amount: next[1], zooms: relevant ? Math.ceil(next[0] * relevant / 100 - 1e-9) - held : null } : null, locked: false };
+  }
+  /** עם ספרה אחרי הנקודה, תמיד כלפי מטה: 39.96% לא יוצג כ-40% */
+  const convPct = (c) => (c.pct == null ? '—' : (Math.floor(c.held * 1000 / c.relevant) / 10) + '%');
+  function convCardHtml(d) {
+    const c = d.conv, p = d.pay && d.pay.conv;
+    if (!c) return '';
+    const late = c.locked ? 0 : (d.pending || []).filter((x) => x.date && x.date <= isoToday()).length;
+    const at = convLockAt(c.month), lockTxt = `${at.getDate()} ב${at.toLocaleDateString('he-IL', { month: 'long' })} ב-${CONV_LOCK_HOUR}:00`;
+    const rng = p ? p.tiers.map((t, i) => (p.tiers[i + 1] ? `${t[0]}% עד ${(p.tiers[i + 1][0] - 0.1).toFixed(1)}%` : `${t[0]}% ומעלה`) + `: ${ils(t[1])}`).join(' · ') : '';
+    return `<div class="section-title">בונוס המרה ${c.locked ? '' : '<span class="pill warn">משוער</span>'}</div>
+      <div class="card" id="conv-bonus">
+        <div class="row" style="align-items:center"><div class="grow"><b class="conv-v">${convPct(c)}</b> <span class="muted small">${c.held} זומים שהתקיימו בחודש ÷ ${c.relevant} לידים רלוונטיים שנכנסו בו</span></div><b>${ils(c.amount)}</b></div>
+        <div class="small" style="margin-top:6px">${c.tier ? `מדרגה ${c.tier}` : 'עוד לא במדרגת בונוס'}${c.locked ? ` · 🔒 ננעל ב-${esc(c.lockedAt || '')}` : ` · ננעל ב-${lockTxt}`}</div>
+        ${!c.locked && c.next ? `<div class="small" style="margin-top:6px"><b>${c.next.zooms == null ? `המדרגה הבאה: ${c.next.pct}%` : c.next.zooms === 1 ? 'חסר עוד זום אחד' : `חסרים עוד ${c.next.zooms} זומים`}</b>${c.next.zooms == null ? '' : ` ל-${c.next.pct}%`} (${ils(c.next.amount)})${c.next.zooms == null ? '' : '<span class="muted"> - לפי מספר הלידים עכשיו. כל ליד רלוונטי חדש משנה את האחוז.</span>'}</div>` : ''}
+        ${late ? `<div class="notice small" style="margin-top:8px">${late === 1 ? 'זום אחד שכבר עבר עוד בלי תוצאה' : `${late} זומים שכבר עברו עוד בלי תוצאה`}. אפשר למלא עד ${lockTxt}, ואחרי זה לא נספר בבונוס.</div>` : ''}
+        ${rng ? `<div class="muted small" style="margin-top:8px">${rng}</div>` : ''}
+      </div>`;
+  }
+  /** ליאל בלבד: הלא רלוונטיים שנכנסו בחודש, עם מי / מתי / למה, והחזרה לרלוונטי */
+  function irrListLocal(leads, month, cached) {
+    const info = {}; (cached.irrelevant || []).forEach((x) => { info[x.id] = x; });
+    return leads.filter((l) => !l._pending && l.entry && String(l.entry).slice(0, 7) === month && sk(l) === IRR)
+      .map((l) => Object.assign({ at: '', who: '', reason: '', note: '', prev: '', src: '', fresh: !info[l.id] }, info[l.id], { id: l.id, name: l.name, entry: l.entry }))
+      .sort((a, b) => (a.entry < b.entry ? 1 : -1));
+  }
+  function irrListHtml(d) {
+    const list = d.irrelevant;
+    if (!canBonus() || !list || !list.length) return '';
+    return `<details class="fold" id="irr-list" ${irrOpen ? 'open' : ''}><summary class="section-title">לא רלוונטיים שנכנסו בחודש (${list.length})</summary>
+      <div class="mlist">${list.map((x) => `<div class="card mrow"><div class="grow">
+        <a href="#/lead/${esc(x.id)}"><b>${esc(x.name || 'בלי שם')}</b></a> <span class="muted small">נכנס ${esc(fmtIso(x.entry))}</span>
+        <div class="small">${x.reason ? esc(x.reason) + (x.note ? ': ' + esc(x.note) : '') : x.fresh ? '<span class="muted">מתעדכן…</span>' : '<span class="pill warn">בלי סיבה</span>'}</div>
+        ${x.who || x.at ? `<div class="muted small">${[x.who && 'סימון: ' + esc(x.who), esc(x.at), x.src && !/^באפליקציה$/.test(x.src) ? esc(x.src) : ''].filter(Boolean).join(' · ')}</div>` : ''}
+      </div><button class="btn small ghost" data-irr-back="${esc(x.id)}">החזר לרלוונטי</button></div>`).join('')}</div></details>`;
+  }
+  let irrOpen = false;
+  function bindIrrList(d) {
+    const det = document.getElementById('irr-list'); if (det) det.addEventListener('toggle', () => { irrOpen = det.open; });
+    $app.querySelectorAll('[data-irr-back]').forEach((b) => { b.onclick = () => {
+      const x = d.irrelevant.find((y) => y.id === b.dataset.irrBack), lead = findLead(b.dataset.irrBack);
+      if (!x || !lead) return toast('הליד לא נמצא, כדאי לרענן', true);
+      const opts = ((state.meta && state.meta.statuses) || []).filter((s) => s !== IRR && s !== 'Ghosting');
+      const def = opts.includes(x.prev) ? x.prev : 'לא מעוניין';
+      const sh = confirmSheet('החזרה לרלוונטי', `<div><b>${esc(x.name)}</b> ייספר שוב כליד רלוונטי.${d.conv && d.conv.locked ? ' הבונוס של החודש כבר ננעל ולא ישתנה.' : ''}</div>
+        <div class="field"><label for="irr-st">הסטטוס החדש</label><select id="irr-st">${opts.map((s) => `<option ${s === def ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>`, 'להחזיר', () =>
+        optimistic(lead, 'updateLead', { fields: { status: sh.el.querySelector('#irr-st').value } }, { onChange: () => { if (/^#\/month/.test(location.hash)) { const m = monthLocal(state.leads, state.month); if (m) renderMonth('שכר שי', m); } } }).catch(() => {}));
+    }; });
+  }
+
   function monthLocal(leads, month) {
     const pay = salPay();
     if (!pay || !pay.tiers) return null;
@@ -2413,11 +2509,13 @@
     const next = pay.tiers.find((t) => t[0] > Math.max(count, 1));
     const cached = store.get('month:' + month) || {};
     // השלמות (מהשרת – נשמרות עם החודש): רק בסה"כ, לא במדרגות
+    const conv = convLocal(leads, month, pay, cached);
     const adjustments = cached.adjustments || [], adjustTotal = adjustments.reduce((s, a) => s + (Number(a.amount) || 0), 0);
     return {
       month, locked, lockedDiffs: cached.lockedDiffs || [], leadsCount: entered.length, pay, basePerLead: pay.lead, baseTotal: entered.length * pay.lead,
       meetings: list, noShow: noShow.map(brief), pending: pending.map(brief).sort((a, b) => (a.date < b.date ? -1 : 1)),
-      bonusTotal: bonus, adjustments, adjustTotal, total: entered.length * pay.lead + bonus + adjustTotal,
+      bonusTotal: bonus, adjustments, adjustTotal, total: entered.length * pay.lead + bonus + adjustTotal + (conv ? conv.amount : 0),
+      conv, irrelevant: irrListLocal(leads, month, cached),
       currentTier: salTierNo(pay, count),
       toNextTier: next ? next[0] - count : 0, nextTierAmount: next ? next[1] : null, local: true,
     };
@@ -2435,7 +2533,7 @@
         <button class="btn ghost small" data-m="1" aria-label="חודש הבא">←</button>
       </div>
       <div class="tiles">
-        <div class="card tile big"><div class="num">${ils(d.total)}</div><div class="lbl">סה"כ החודש</div></div>
+        <div class="card tile big"><div class="num">${ils(d.total)}</div><div class="lbl">סה"כ החודש${d.conv && !d.conv.locked && d.conv.amount ? ' (כולל בונוס המרה משוער)' : ''}</div></div>
         <div class="card tile"><div class="num">${d.leadsCount}</div><div class="lbl">לידים נכנסו × ${ils(d.basePerLead)} = ${ils(d.baseTotal)}</div></div>
         <div class="card tile"><div class="num">${d.meetings.length}</div><div class="lbl">פגישות שנספרות${d.pending.length ? ` · עוד ${d.pending.length} ממתינות לתוצאה` : ''}</div></div>
         <div class="card tile"><div class="num">${ils(d.bonusTotal)}</div><div class="lbl">בונוס פגישות</div></div>
@@ -2451,6 +2549,8 @@
         <div class="muted small" style="margin-top:8px">${d.pay ? salTiersText(d.pay) + '<br>' : ''}פגישה נספרת כשיש תאריך זום ותוצאת זום (נסגר / לא נסגר / ממתין), בחודש של תאריך הזום</div>
       </div>`}
 
+      ${convCardHtml(d)}
+      ${irrListHtml(d)}
       <div class="section-title">פירוט פגישות</div>
       ${d.meetings.length ? `<div class="mlist">${d.meetings.map((m) => `
         <a class="card mrow" href="#/lead/${esc(m.id)}" style="text-decoration:none;color:inherit">
@@ -2474,6 +2574,7 @@
       b.onclick = () => { state.month = shiftMonth(state.month, Number(b.dataset.m)); viewMonth(); };
     });
     bindBonus('shai', d.month, monthLabel(d.month), () => viewMonth());
+    bindIrrList(d);
   }
 
   // ---------- בונוס ידני (14/12/2026): רק ליאל (לא ב"כמו שי" / "כמו נדב"), לשי ולנדב, רק לחודש הנוכחי או הקודם ----------

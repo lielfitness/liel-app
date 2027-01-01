@@ -411,8 +411,10 @@ function invalidateLeads_() {
 function actionUpdateLead_(req, ctx) {
   const fields = req.fields || {};
   let ghost = null, reward = null;
-  let result = null, dup = null;
+  let result = null, dup = null, why = null;
   phase_('start');
+  // 1 בחודש, אחרי 12:00: החודש שעבר ננעל לפני השינוי הזה, גם אם הבדיקה של כל דקה עוד לא רצה
+  if (new Date().getDate() === 1) { try { convLockDue_(); } catch (e) { console.warn('conv lock: ' + e); } }
   withLock_(function () {
     dup = opSeen_(req); if (dup) { CACHE_PATCH_ = 'skip'; return; }   // אותו שינוי כבר הגיע (שליחה חוזרת מהמכשיר)
     phase_('lock');
@@ -432,6 +434,7 @@ function actionUpdateLead_(req, ctx) {
           allowedValues_([v], ctx.role).length === 0) {
         throw apiError_('FORBIDDEN', 'אין הרשאה לסמן "' + v + '" - רק ליאל יכול');
       }
+      if (k === 'status' && v === IRR_ && canonicalStatus_(lead.status) !== IRR_) why = irrReason_(req);   // סיבה חובה
       if (k === 'zoomResult' && v && ZOOM_RESULTS_.indexOf(v) < 0) throw apiError_('BAD_REQUEST', 'תוצאת זום לא מוכרת');
       if (k === 'zoomDate') {
         const d = v ? parseIso_(v) : null;
@@ -464,6 +467,7 @@ function actionUpdateLead_(req, ctx) {
     }
 
     const newStatus = fields.status != null ? String(fields.status).trim() : lead.status;
+    if (fields.status != null) irrLog_(lead.id, lead.status, newStatus, userName_(ctx), 'באפליקציה', why);
     if (canonicalStatus_(lead.status) === 'Ghosting' && newStatus !== 'Ghosting') {
       try { ghostSyncLead_(ctx.cfg, Object.assign({}, lead, { status: newStatus })); } catch (err) { console.warn('ghost: ' + err); }
     }
@@ -741,10 +745,11 @@ function onLeadsEditCore_(e) {
     if (c1 <= COL_.zoomDate && c2 >= COL_.zoomResult) syncRewardsAfterEdit_(e, first, lastRow);
     // סטטוס שונה ישירות בגיליון → Ghosting אוטומטי (כניסה / סימון יציאה)
     if (c1 <= COL_.status && c2 >= COL_.status && lastRow - first <= 20) {
-      const cfg = getConfig_();
+      const cfg = getConfig_(), edited = [];
       for (let r = first; r <= lastRow; r++) {
-        try { ghostSyncLead_(cfg, readLeadAt_(sh, ex, r)); } catch (err) { console.warn('ghost: ' + err); }
+        try { const l = readLeadAt_(sh, ex, r); if (l && (l.name || l.phone)) edited.push(l); ghostSyncLead_(cfg, l); } catch (err) { console.warn('ghost: ' + err); }
       }
+      try { irrSheetEdit_(edited, e); } catch (err) { console.warn('irr: ' + err); }
     }
   } catch (err) {
     console.error(err);

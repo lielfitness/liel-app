@@ -216,6 +216,8 @@ function undoRedo_(req, ctx, from, to, verb) {
 
     let warning = '';
     loc.out = leadAfterWrite_(ctx.cfg, loc);
+    const sc = e.changes.filter(function (c) { return c.col === COL_.status; })[0];
+    if (sc && loc.out) irrLog_(e.leadId, sc.ad, sc.bd, userName_(ctx), verb === 'בוטל' ? '↶ באפליקציה' : '↷ באפליקציה');
     if (e.changes.some(function (c) { return c.col === COL_.status; }) && loc.out && !e.ghost && !e.ghostRecopy) {
       try { ghostSyncLead_(ctx.cfg, loc.out); } catch (err) { console.warn('ghost: ' + err); }
     }

@@ -179,6 +179,7 @@ function actionMonth_(req, ctx) {
   const adjustments = salaryAdjustments_(month);
   const adjustTotal = adjustments.reduce(function (s, a) { return s + a.amount; }, 0);
   const pay = payLeads_();
+  const conv = convForMonth_(leads, month);
   const nextTier = pay.tiers.filter(function (t) { return t[0] > Math.max(count, 1); })[0];
 
   return {
@@ -195,7 +196,9 @@ function actionMonth_(req, ctx) {
     bonusTotal: bonus,
     adjustments: adjustments,
     adjustTotal: adjustTotal,
-    total: entered.length * pay.lead + bonus + adjustTotal,
+    conv: conv,   // בונוס המרה (Conv.gs)
+    irrelevant: ctx.role === 'admin' ? irrList_(leads, month) : undefined,
+    total: entered.length * pay.lead + bonus + adjustTotal + (conv ? conv.amount : 0),
     currentTier: tierNo_(count),
     toNextTier: nextTier ? nextTier[0] - count : 0,
     nextTierAmount: nextTier ? nextTier[1] : null,

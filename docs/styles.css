@@ -643,3 +643,6 @@ body:has(#app input:focus, #app textarea:focus, #app select:focus) > #err-bar, b
 .btn.hot { background: #ff1a1a; border-color: #ff1a1a; color: #fff; font-weight: 800; box-shadow: 0 0 0 4px rgba(255, 26, 26, .18); }
 .card.intake { border-inline-start: 4px solid #ff1a1a; }
 .intake-btns { gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+
+/* סיבה ל"לא רלוונטי" (01/01/2027) */
+.irr-opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
