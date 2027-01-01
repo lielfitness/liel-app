@@ -1390,7 +1390,7 @@
     if (parts[0] === 'leads') updateLeadsView();
     else if (parts[0] === 'lead' && parts[1]) { const l = findLead(decodeURIComponent(parts[1])); if (l && !cardBusy()) renderLead(l); }
     else if (parts[0] === 'untreated' && !isEditing()) renderUntreated();
-    else if (parts[0] === 'month' && state.month && !isEditing()) renderMonth(isAdmin() ? 'שכר שי' : 'השכר שלי', monthLocal(state.leads, state.month));
+    else if (parts[0] === 'month' && state.month && !isEditing()) { const ml = monthLocal(state.leads, state.month); if (ml) renderMonth(isAdmin() ? 'שכר שי' : 'השכר שלי', ml); }
   }
   // פעולות "נקה" שעוד בדרך לשרת – 🔄 מחכה להן, כדי שהרשימה שתגיע כבר תכיר אותן
   const opsInFlight = new Set();
@@ -1822,7 +1822,7 @@
 
   // ---------- אישור זום בווטסאפ ----------
   const HEB_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-  /** "מאמנת כושר | Daniell Blaish" → "Daniell". אפשר לתקן בחלון לפני השליחה. */
+  /** "מאמנת לדוגמה | Dana Example" → "Dana". אפשר לתקן בחלון לפני השליחה. */
   function firstName(full) {
     const parts = String(full || '').split(/[|｜•·–—\-\/]+/).map((x) => x.trim()).filter(Boolean);
     const generic = /(מאמנ|מאמן|כושר|פילאטיס|סטודיו|fitness|coach|trainer|תזונה|אונליין)/i;
@@ -2355,16 +2355,21 @@
     try {
       const fresh = await api('month', { month });
       store.set(key, fresh);
+      if (fresh.pay) store.set('pay', fresh.pay);
       if (seq !== navSeq || isEditing()) return;
       // אם בינתיים השתנה ליד מקומית (עוד לא בשרת) – החישוב המקומי עדיפ; אחרת – השרת
-      if (state.leads && state.leads.some((l) => isPending(l.id))) renderMonth(title, monthLocal(state.leads, month));
+      if (state.leads && state.leads.some((l) => isPending(l.id))) renderMonth(title, monthLocal(state.leads, month) || fresh);
       else renderMonth(title, fresh);
     } catch (e) { if (seq === navSeq && e.code !== 'AUTH' && !local) errorView(title, e); }
   }
 
   // ---------- שכר שי: אותו חישוב כמו בשרת (Salary.gs → actionMonth_) ----------
-  const SAL_BASE = 15, SAL_COUNTED = ['נסגר', 'לא נסגר', 'ממתין'], SAL_NOSHOW = 'לא הגיע';
-  const salTier = (n) => (n <= 5 ? 80 : n <= 10 ? 100 : 120);
+  // הסכומים והמדרגות מגיעים מהשרת אחרי התחברות (01/01/2027) ונשמרים עם נתוני החשבון. עד שהגיעו – אין חישוב מקומי, מחכים לשרת.
+  const SAL_COUNTED = ['נסגר', 'לא נסגר', 'ממתין'], SAL_NOSHOW = 'לא הגיע';
+  const salPay = () => store.get('pay');
+  const salTierNo = (p, n) => p.tiers.filter((t) => n >= t[0]).length;
+  const salTier = (p, n) => p.tiers[Math.max(0, salTierNo(p, n) - 1)][1];
+  const salTiersText = (p) => p.tiers.map((t, i) => { const nx = p.tiers[i + 1]; return (nx ? `פגישות ${t[0]} עד ${nx[0] - 1}` : `מ-${t[0]} ומעלה`) + `: ${t[1]} ₪`; }).join(' · ');
   function salFromS(s) {
     const t = String(s || '').trim();
     if (!t) return { kind: 'empty', amount: null };
@@ -2372,6 +2377,8 @@
     const m = t.match(/(\d+)/); return { kind: 'yes', amount: m ? Number(m[1]) : null };
   }
   function monthLocal(leads, month) {
+    const pay = salPay();
+    if (!pay || !pay.tiers) return null;
     const n = new Date();
     const prev = new Date(n.getFullYear(), n.getMonth() - 1, 1);
     const locked = month < prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0');
@@ -2381,7 +2388,7 @@
     if (locked) {   // חודש נעול: לפי מה שרשום ב-S
       counted = inMonth.filter((l) => salFromS(l.reward).kind === 'yes')
         .sort((a, b) => (a.zoomDate !== b.zoomDate ? (a.zoomDate < b.zoomDate ? -1 : 1) : (salFromS(a.reward).amount || 0) - (salFromS(b.reward).amount || 0) || a.row - b.row))
-        .map((l, i) => { const amt = salFromS(l.reward).amount || 0; return { lead: l, n: i + 1, tier: amt >= 120 ? 3 : amt >= 100 ? 2 : 1, amount: amt }; });
+        .map((l, i) => { const amt = salFromS(l.reward).amount || 0; return { lead: l, n: i + 1, tier: Math.max(1, pay.tiers.filter((t) => amt >= t[1]).length), amount: amt }; });
       noShow = inMonth.filter((l) => salFromS(l.reward).kind === 'no');
       pending = inMonth.filter((l) => salFromS(l.reward).kind === 'empty' && !(sk(l) === 'פגישה בוטלה' && !zr(l)));   // תצוגה בלבד
     } else {
@@ -2391,7 +2398,7 @@
           const sa = salFromS(a.reward).amount || 999, sb = salFromS(b.reward).amount || 999;
           return sa !== sb ? sa - sb : a.row - b.row;
         })
-        .map((l, i) => ({ lead: l, n: i + 1, tier: i + 1 <= 5 ? 1 : i + 1 <= 10 ? 2 : 3, amount: salTier(i + 1) }));
+        .map((l, i) => ({ lead: l, n: i + 1, tier: salTierNo(pay, i + 1), amount: salTier(pay, i + 1) }));
       noShow = inMonth.filter((l) => zr(l) === SAL_NOSHOW);
       pending = inMonth.filter((l) => !SAL_COUNTED.includes(zr(l)) && zr(l) !== SAL_NOSHOW && sk(l) !== 'פגישה בוטלה');   // בוטלה = לא ממתינה לתוצאה
     }
@@ -2403,22 +2410,22 @@
     });
     const brief = (l) => ({ id: l.id, name: l.name, date: l.zoomDate, zoomResult: l.zoomResult, sheetReward: l.reward });
     const bonus = list.reduce((s, m) => s + m.amount, 0), count = list.length;
-    const nextAt = count < 6 ? 6 : count < 11 ? 11 : null;
+    const next = pay.tiers.find((t) => t[0] > Math.max(count, 1));
     const cached = store.get('month:' + month) || {};
     // השלמות (מהשרת – נשמרות עם החודש): רק בסה"כ, לא במדרגות
     const adjustments = cached.adjustments || [], adjustTotal = adjustments.reduce((s, a) => s + (Number(a.amount) || 0), 0);
     return {
-      month, locked, lockedDiffs: cached.lockedDiffs || [], leadsCount: entered.length, basePerLead: SAL_BASE, baseTotal: entered.length * SAL_BASE,
+      month, locked, lockedDiffs: cached.lockedDiffs || [], leadsCount: entered.length, pay, basePerLead: pay.lead, baseTotal: entered.length * pay.lead,
       meetings: list, noShow: noShow.map(brief), pending: pending.map(brief).sort((a, b) => (a.date < b.date ? -1 : 1)),
-      bonusTotal: bonus, adjustments, adjustTotal, total: entered.length * SAL_BASE + bonus + adjustTotal,
-      currentTier: count === 0 ? 0 : count <= 5 ? 1 : count <= 10 ? 2 : 3,
-      toNextTier: nextAt ? nextAt - count : 0, nextTierAmount: nextAt ? salTier(nextAt) : null, local: true,
+      bonusTotal: bonus, adjustments, adjustTotal, total: entered.length * pay.lead + bonus + adjustTotal,
+      currentTier: salTierNo(pay, count),
+      toNextTier: next ? next[0] - count : 0, nextTierAmount: next ? next[1] : null, local: true,
     };
   }
 
   function renderMonth(title, d) {
     const n = d.meetings.length;
-    const from = n < 6 ? 0 : 5, to = n < 6 ? 6 : 11;
+    const to = n + d.toNextTier, from = d.pay && d.currentTier > 1 ? d.pay.tiers[d.currentTier - 1][0] - 1 : 0;
     const pct = d.toNextTier ? Math.round(((n - from) / (to - from)) * 100) : 100;
 
     shell(title, `
@@ -2439,9 +2446,9 @@
       <div class="card" style="margin-top:10px">
         ${d.toNextTier
           ? `<b>עוד ${d.toNextTier} ${d.toNextTier === 1 ? 'פגישה' : 'פגישות'}</b> למדרגה הבאה (${ils(d.nextTierAmount)} לפגישה)`
-          : '<b>את במדרגה העליונה 🚀</b> (120 ₪ לפגישה)'}
+          : `<b>את במדרגה העליונה 🚀</b>${d.pay ? ` (${d.pay.tiers[d.pay.tiers.length - 1][1]} ₪ לפגישה)` : ''}`}
         <div class="progress"><div style="width:${pct}%"></div></div>
-        <div class="muted small" style="margin-top:8px">פגישות 1 עד 5: 80 ₪ · פגישות 6 עד 10: 100 ₪ · מ-11 ומעלה: 120 ₪<br>פגישה נספרת כשיש תאריך זום ותוצאת זום (נסגר / לא נסגר / ממתין), בחודש של תאריך הזום</div>
+        <div class="muted small" style="margin-top:8px">${d.pay ? salTiersText(d.pay) + '<br>' : ''}פגישה נספרת כשיש תאריך זום ותוצאת זום (נסגר / לא נסגר / ממתין), בחודש של תאריך הזום</div>
       </div>`}
 
       <div class="section-title">פירוט פגישות</div>
@@ -3226,7 +3233,7 @@
     if (b) {
       const dt = (x) => `<bdi>${esc(String(x).slice(0, 5))}</bdi>`;
       const amt = (n) => (n == null ? '—' : '₪' + Number(n).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-      lines.push(`<div class="fin-info">${b.error ? '<span title="העדכון האחרון נכשל - מוצגים הערכים הקודמים">⚠️</span> ' : ''}יתרה בעו״ש <bdi>383842</bdi>: <b>${amt(b.balance)}</b>${b.asOf ? ` (נכון ל-${dt(b.asOf)})` : ''}${b.nextCharge != null ? ` · חיוב הבא בכאל: <b>${amt(b.nextCharge)}</b>${b.chargeDate ? ` ב-${dt(b.chargeDate)}` : ''}` : ''}</div>`);
+      lines.push(`<div class="fin-info">${b.error ? '<span title="העדכון האחרון נכשל - מוצגים הערכים הקודמים">⚠️</span> ' : ''}יתרה בעו״ש${b.account ? ` <bdi>${esc(b.account)}</bdi>` : ''}: <b>${amt(b.balance)}</b>${b.asOf ? ` (נכון ל-${dt(b.asOf)})` : ''}${b.nextCharge != null ? ` · חיוב הבא בכאל: <b>${amt(b.nextCharge)}</b>${b.chargeDate ? ` ב-${dt(b.chargeDate)}` : ''}` : ''}</div>`);
     }
     if (f) {
       const mName = HEB_MONTHS[(f.month || 1) - 1];
@@ -4077,7 +4084,7 @@
       confirmSheet('אישור קליטה', `<div>לקלוט את <b>${esc(f.name)}</b> - ${esc(f.track)} - <b>${f.n}</b> פגישות?</div>
         <div class="muted small ltr-text">${esc(f.email)} · ${esc(f.phone)}</div>
         ${f.mentor === 'נדב' ? '<div class="small">מלווה: <b>נדב</b> - קובץ הלימוד ישותף עם נדב בעריכה</div>' : ''}
-        ${f.source === 'הפנייה נדב' ? '<div class="small">מקור: <b>הפנייה נדב</b> - ₪750 לנדב בחודש הזה</div>' : ''}
+        ${f.source === 'הפנייה נדב' ? '<div class="small">מקור: <b>הפנייה נדב</b> - נכנס לשכר של נדב בחודש הזה</div>' : ''}
         <div class="muted small">ייפתח משתמש באתר, ייפתחו התכניות, ייווצר ויישותף קובץ הלימוד, והמאמן יתווסף לתפעול. ${f.mentor === 'נדב' ? 'את ההודעה בווטסאפ נדב שולח, מהאפליקציה שלו.' : 'ההודעה בווטסאפ - רק כשתלחץ.'}</div>`,
       'לקלוט', () => submitOnboard(f));
     };
@@ -4321,7 +4328,7 @@
     const months = d.months || [];
     if (!months.some((m) => m.key === tMonth)) tMonth = d.nowKey;
     const i = months.findIndex((m) => m.key === tMonth), m = months[i], r = d.rates;
-    const refLines = m.refLines || [{ rate: r.referral, n: m.referrals }];   // שורה לכל סכום הפנייה (500 עד 27/12/2026, 750 מ-28/12/2026)
+    const refLines = m.refLines || [{ rate: r.referral, n: m.referrals }];   // שורה לכל סכום הפנייה (הסכום השתנה ב-28/12/2026)
     const line = (lbl, n, rate) => `<div class="tpay-row"><span class="grow">${lbl}</span><span class="muted small">${n} × ${ils(rate)}</span><b>${ils(n * rate)}</b></div>`;
     shell(tTitle('tpay'), `
       <div class="card">
@@ -4518,12 +4525,13 @@
   }
   /** הפניית מאמן: ליד חדש אצל ליאל ושי – "<שם> (דרך נדב)", מקור "הפנייה נדב" */
   function openTRefer() {
+    const refRate = ((store.get('trainer') || {}).rates || {}).referral;
     const sh = openSheet(`
       <div class="row"><b class="grow">הפניית מאמן</b><button class="icon-btn" data-x aria-label="סגירה">✕</button></div>
       <div class="field"><label for="tr-name">שם</label><input id="tr-name" autocomplete="off"></div>
       <div class="field"><label for="tr-phone">טלפון</label><input id="tr-phone" type="tel" inputmode="tel" class="ltr-input" autocomplete="off"></div>
       <div class="field"><label for="tr-email">מייל (לא חובה)</label><input id="tr-email" type="email" inputmode="email" class="ltr-input" autocomplete="off"></div>
-      <div class="muted small">הפרטים נכנסים כליד חדש אצל ליאל ושי. כשהמאמן נקלט - ${ils((store.get('trainer') || { rates: { referral: 750 } }).rates.referral)} נכנסים לחודש הקליטה.</div>
+      <div class="muted small">הפרטים נכנסים כליד חדש אצל ליאל ושי. ${refRate ? `כשהמאמן נקלט - ${ils(refRate)} נכנסים לחודש הקליטה.` : 'כשהמאמן נקלט, הבונוס נכנס לחודש הקליטה.'}</div>
       <div class="muted small">ההפניה תופיע כאן ברשימה אחרי שהמאמן ייקלט.</div>
       <div class="notice small" id="tr-warn" hidden></div>
       <div class="row" style="margin-top:10px"><button class="btn grow" data-ok>שליחה</button><button class="btn ghost" data-x>ביטול</button></div>`);

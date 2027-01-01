@@ -501,7 +501,7 @@ function actionNotifyTest_(req, ctx) {
     notify_('late_cancel', { title: '⚠️ ביטול מאוחר - מאמנת לדוגמה (בדיקה)', text: '28/10 11:00 · בוטל כ-3 שעות לפני · לא חויב (אפשר לחייב ביומן)', link: '#/coaches' }, o),
     notify_('debt_new', { title: '💳 חיוב נכשל - ללא שם (בדיקה)', text: '₪1,000 · 24/10 · סירוב מחברת האשראי', link: '#/finance/debts' }, o),
     sendCoachEnding_(['מאמן לדוגמה (בדיקה)'], [], o),
-    notify_('fin_summary', { title: '📊 הסיכום השבועי מוכן (בדיקה)', text: 'אוקטובר: הכנסות ₪59,700 | הוצאות ₪8,615 | נטו ₪25,341 · 2 לבדיקה, 1 חייבים', link: '#/finance' }, o),
+    notify_('fin_summary', { title: '📊 הסיכום השבועי מוכן (בדיקה)', text: 'אוקטובר: הכנסות ₪1,000 | הוצאות ₪1,000 | נטו ₪1,000 · 2 לבדיקה, 1 חייבים', link: '#/finance' }, o),
   ];
   return { sent: n.reduce(function (a, b) { return a + (b || 0); }, 0), message: 'נשלחו 4 התראות בדיקה (אם הסוג דלוק בהגדרות)' };
 }
@@ -664,7 +664,7 @@ function claimLeadNotice_(key, waitMs) {
   } finally { if (got) lock.releaseLock(); }
 }
 
-/** "מאמנת כושר | Daniell Blaish 💪" → "Daniell Blaish": החלק שהוא שם, שם פרטי + משפחה בלבד */
+/** "מאמנת לדוגמה | Dana Example 💪" → "Dana Example": החלק שהוא שם, שם פרטי + משפחה בלבד */
 function shortName_(full) {
   const raw = String(full || '').trim();
   if (!raw) return '';

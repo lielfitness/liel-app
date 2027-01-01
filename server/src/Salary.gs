@@ -1,19 +1,28 @@
 /**
  * "החודש שלי" – שכר שי לפי הכלל של ליאל:
- *  - 15 ₪ לכל ליד שנכנס בחודש (לפי עמודה A).
+ *  - סכום קבוע לכל ליד שנכנס בחודש (לפי עמודה A).
  *  - פגישה נספרת לבונוס רק כשיש תאריך זום (R) ותוצאת זום (P) = נסגר / לא נסגר / ממתין.
  *    "לא הגיע" = בלי בונוס. P ריק (עוד לא התקיימה / בוטלה) = לא נספרת.
- *  - הבונוס שייך לחודש של תאריך הזום. מדרגות לפי סדר הפגישות בחודש: 1–5 = 80, 6–10 = 100, 11+ = 120.
+ *  - הבונוס שייך לחודש של תאריך הזום. מדרגות לפי סדר הפגישות בחודש. הסכומים: LocalConfig.gs → pay.leads (לא בריפו).
  *    באותו תאריך: קודם לפי המדרגה שכבר רשומה ב-S (כדי לא לשנות נתונים קיימים), ואז לפי סדר השורות.
  */
 
-const BASE_PER_LEAD_ = 15;
 const COUNTED_RESULTS_ = ['נסגר', 'לא נסגר', 'ממתין'];
 const NO_SHOW_ = 'לא הגיע';
 
-function tierAmount_(n) {
-  return n <= 5 ? 80 : (n <= 10 ? 100 : 120);
+/** תנאי השכר מההגדרות הפרטיות. חסר / לא תקין → שגיאה (לא כותבים ל-S ולא מציגים סכום בניחוש). */
+function payLeads_() {
+  const p = (getConfig_().pay || {}).leads;
+  const ok = p && p.lead > 0 && Array.isArray(p.tiers) && p.tiers.length && p.tiers[0][0] === 1 &&
+    p.tiers.every(function (t, i) { return t[1] > 0 && (!i || t[0] > p.tiers[i - 1][0]); });
+  if (!ok) throw apiError_('CONFIG', 'חסרים תנאי השכר בהגדרות (LocalConfig.gs → pay.leads)');
+  return p;
 }
+/** מספר המדרגה (1, 2, 3…) של הפגישה ה-n בחודש; 0 = עוד אין פגישות */
+function tierNo_(n) { return payLeads_().tiers.filter(function (t) { return n >= t[0]; }).length; }
+function tierAmount_(n) { return payLeads_().tiers[Math.max(0, tierNo_(n) - 1)][1]; }
+/** המדרגה לפי סכום שכבר רשום ב-S (חודש נעול) */
+function tierOfAmount_(amt) { return Math.max(1, payLeads_().tiers.filter(function (t) { return amt >= t[1]; }).length); }
 
 function rewardFromS_(s) {
   const t = String(s || '').trim();
@@ -45,7 +54,7 @@ function monthMeetings_(leads, month) {
   return {
     counted: counted.map(function (l, i) {
       const n = i + 1;
-      return { lead: l, n: n, tier: n <= 5 ? 1 : (n <= 10 ? 2 : 3), amount: tierAmount_(n) };
+      return { lead: l, n: n, tier: tierNo_(n), amount: tierAmount_(n) };
     }),
     noShow: inMonth.filter(function (l) { return String(l.zoomResult).trim() === NO_SHOW_; }),
     pending: noResult.filter(function (l) { return !isCancelledMeeting_(l); }),
@@ -64,7 +73,7 @@ function lockedMonthMeetings_(leads, month) {
   return {
     counted: yes.map(function (l, i) {
       const amt = rewardFromS_(l.reward).amount || 0;
-      return { lead: l, n: i + 1, tier: amt >= 120 ? 3 : (amt >= 100 ? 2 : 1), amount: amt };
+      return { lead: l, n: i + 1, tier: tierOfAmount_(amt), amount: amt };
     }),
     noShow: inMonth.filter(function (l) { return rewardFromS_(l.reward).kind === 'no'; }),
     // פגישה שבוטלה בלי תוצאה – לא מוצגת כממתינה (תצוגה בלבד, הסכומים לפי S)
@@ -169,25 +178,27 @@ function actionMonth_(req, ctx) {
   const count = list.length;
   const adjustments = salaryAdjustments_(month);
   const adjustTotal = adjustments.reduce(function (s, a) { return s + a.amount; }, 0);
-  const nextTierAt = count < 6 ? 6 : (count < 11 ? 11 : null);
+  const pay = payLeads_();
+  const nextTier = pay.tiers.filter(function (t) { return t[0] > Math.max(count, 1); })[0];
 
   return {
     month: month,
     locked: locked,
     lockedDiffs: lockedDiffs,
     leadsCount: entered.length,
-    basePerLead: BASE_PER_LEAD_,
-    baseTotal: entered.length * BASE_PER_LEAD_,
+    pay: pay,   // לחישוב המיידי במסך – רק למי שמותר לו לראות את השכר הזה (admin / leads)
+    basePerLead: pay.lead,
+    baseTotal: entered.length * pay.lead,
     meetings: list,
     noShow: mm.noShow.map(brief),
     pending: mm.pending.map(brief).sort(function (a, b) { return a.date < b.date ? -1 : 1; }),
     bonusTotal: bonus,
     adjustments: adjustments,
     adjustTotal: adjustTotal,
-    total: entered.length * BASE_PER_LEAD_ + bonus + adjustTotal,
-    currentTier: count === 0 ? 0 : (count <= 5 ? 1 : (count <= 10 ? 2 : 3)),
-    toNextTier: nextTierAt ? nextTierAt - count : 0,
-    nextTierAmount: nextTierAt ? tierAmount_(nextTierAt) : null,
+    total: entered.length * pay.lead + bonus + adjustTotal,
+    currentTier: tierNo_(count),
+    toNextTier: nextTier ? nextTier[0] - count : 0,
+    nextTierAmount: nextTier ? nextTier[1] : null,
   };
 }
 

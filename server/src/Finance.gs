@@ -638,7 +638,7 @@ function monthLists_(vals, yy, mm) {
 const DEBT_TAB_ = 'חייבים שנוקו (מערכת)';
 const DEBT_HEAD_ = ['תאריך ניקוי', 'סוג', 'שם לקוח', 'סכום', 'תאריך החוב', 'זיהוי (בלי שם / ₪0)'];
 
-/** "עסקאות שלא עברו:\nללא שם - ₪8,800 - 18/10 - 12 תשלומים, …" → פריטים */
+/** "עסקאות שלא עברו:\nללא שם - ₪1,000 - 18/10 - 12 תשלומים, …" → פריטים */
 function parseDebts_(body) {
   const items = [];
   let type = '';
@@ -902,7 +902,7 @@ function balances_(ss) {
   if (!sh || sh.getLastRow() < 2) return null;
   const r = sh.getRange(2, 1, 1, 6).getDisplayValues()[0];
   const num = function (x) { const n = Number(String(x).replace(/[,₪\s]/g, '')); return String(x).trim() === '' || isNaN(n) ? null : n; };
-  return { updated: r[0], balance: num(r[1]), asOf: r[2], nextCharge: num(r[3]), chargeDate: r[4], note: r[5],
+  return { account: String(getConfig_().finAccount || ''), updated: r[0], balance: num(r[1]), asOf: r[2], nextCharge: num(r[3]), chargeDate: r[4], note: r[5],
     error: /^שגיאה/.test(String(r[5]).trim()) };
 }
 
