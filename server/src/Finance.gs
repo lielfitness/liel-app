@@ -691,11 +691,18 @@ function debtSheet_(ss, create) {
   sh.hideSheet();
   return sh;
 }
+// "נקה" תקף 120 יום (01/01/2027) – כמו fsClearFresh_ בסקריפט הפיננסים: המפתח הוא יום/חודש בלי שנה. בלי תאריך קריא – תקף
+const CLEAR_DAYS_ = 120;
+function clearFresh_(shown) {
+  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(shown || ''));
+  return !m || (new Date() - new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]))) / DAY_MS_ <= CLEAR_DAYS_;
+}
 function clearedDebts_(ss) {
   const sh = debtSheet_(ss, false);
   const out = {};
   if (!sh || sh.getLastRow() < 2) return out;
   sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues().forEach(function (r) {
+    if (!clearFresh_(r[0])) return;
     out[debtKey_(r[1], r[2], Number(String(r[3]).replace(/[,₪\s]/g, '')), r[4], r[5])] = 1;
   });
   return out;
@@ -717,6 +724,7 @@ function actionDebtClear_(req, ctx) {
     const legacy = amount > 0 ? debtKey_(type, name, amount, date) : '';
     const rowOf = function () {
       for (let i = vals.length - 1; i >= 0; i--) {
+        if (!clearFresh_(vals[i][0])) continue;   // ניקוי משנה קודמת – לא אותו חוב
         const k = debtKey_(vals[i][1], vals[i][2], Number(String(vals[i][3]).replace(/[,₪\s]/g, '')), vals[i][4], vals[i][5]);
         if (k === key || (legacy && !vals[i][5] && k === legacy)) return i + 2;
       }
@@ -827,7 +835,7 @@ function invSheet_(ss, create) {
 }
 function invoiceItems_(ss, body) {
   const sh = invSheet_(ss, false), cleared = {};
-  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().forEach(function (r) { if (r[0]) cleared[r[0]] = 1; });
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) { if (r[0] && clearFresh_(r[1])) cleared[r[0]] = 1; });
   let sec = '';
   return String(body || '').split('\n').map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) {
     if (/:$/.test(t)) { sec = t; return { head: t }; }
@@ -841,9 +849,9 @@ function actionInvClear_(req, ctx) {
   if (!/\|/.test(key)) throw apiError_('BAD_REQUEST', 'פריט לא תקין');
   finLock_(function () {
     const sh = invSheet_(finSs_(), true);
-    const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues() : [];
-    if (req.undo) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i][0] === key) sh.deleteRow(i + 2); }
-    else if (!rows.some(function (r) { return r[0] === key; })) sh.appendRow([key, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm')]);
+    const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues() : [];
+    if (req.undo) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i][0] === key && clearFresh_(rows[i][1])) sh.deleteRow(i + 2); }
+    else if (!rows.some(function (r) { return r[0] === key && clearFresh_(r[1]); })) sh.appendRow([key, Utilities.formatDate(new Date(), TZ_, 'dd/MM/yyyy HH:mm')]);
   });
   return { ok: true };
 }

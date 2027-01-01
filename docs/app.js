@@ -3159,10 +3159,10 @@
   function finAdded() { return finAddedMem; }
   function setFinAdded(l) { finAddedMem = l; }
 
-  function monthDetails(title, items, total, sheetTotal, withSource, canDel) {
+  function monthDetails(title, items, total, sheetTotal, withSource, canDel, year) {
     const diff = sheetTotal != null && Math.abs(Math.round(total) - Math.round(sheetTotal)) > 1;
     return `<details class="card month-list"><summary>${esc(title)} - ${money(total)}</summary>
-      ${diff ? `<div class="notice small">בלשונית 2026: ${money(sheetTotal)} (ההפרש מתעדכן בעדכון הפיננסים הבא)</div>` : ''}
+      ${diff ? `<div class="notice small">בלשונית ${year}: ${money(sheetTotal)} (ההפרש מתעדכן בעדכון הפיננסים הבא)</div>` : ''}
       ${items.length ? `<table class="mtable"><tbody>${items.map((x) => `<tr><td class="nowrap">${esc(x.date.slice(0, 5))}</td><td>${esc(x.name)}</td>${withSource ? `<td class="muted small">${esc(x.source || '')}</td>` : ''}<td class="nowrap amt">${money(x.amount)}</td>${canDel ? `<td class="nowrap">${x.app && !/^tmp-/.test(x.id) ? `<button type="button" class="icon-btn small" data-delman="${esc(x.id)}" aria-label="מחיקה" title="מחיקה">🗑</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="muted small">אין</div>'}
     </details>`;
   }
@@ -3239,7 +3239,9 @@
   }
 
   function renderFinance(d) {
-    const nowY = new Date().getFullYear(), nowM = new Date().getMonth() + 1;
+    // נתונים שמורים משנה קודמת (1 בינואר, עד שהחדשים מגיעים): מוצגים תחת השנה שלהם, דצמבר – לא כאילו הם של השנה החדשה
+    const old = !d.pastYear && d.ym && d.ym.year && d.ym.year !== new Date().getFullYear();
+    const nowY = old ? d.ym.year : new Date().getFullYear(), nowM = old ? d.ym.months.length : new Date().getMonth() + 1;
     const viewY = d.pastYear ? d.year : nowY;
     // כל החודשים של השנה (שרת חדש: ym). שרת ישן: רק החודש הנוכחי והקודם.
     const all = d.ym && d.ym.months ? d.ym.months.map((m) => Object.assign({}, m, { label: m.label || HEB_MONTHS[m.m - 1] }))
@@ -3263,7 +3265,7 @@
     shell('פיננסים', `
       <div class="fin-strip" data-strip="months">
         ${mo.slice().reverse().map((m) => `<button type="button" class="card tile fin-month ${m.m === cur.m ? 'sel' : ''}" data-fmm="${m.m}">
-          <div class="lbl"><b>${esc(m.label)}</b>${!d.pastYear && m.m === nowM ? ' (החודש)' : ''}${d.pastYear ? ' ' + viewY : ''}</div>
+          <div class="lbl"><b>${esc(m.label)}</b>${!d.pastYear && !old && m.m === nowM ? ' (החודש)' : ''}${d.pastYear || old ? ' ' + viewY : ''}</div>
           <div class="fin-line">הכנסות <b>${money(m.income)}</b></div>
           <div class="fin-line">הוצאות <b>${money(m.expenses)}</b></div>
           <div class="fin-line">רווח נטו משוער <b>${money(m.net)}</b></div>
@@ -3311,8 +3313,8 @@
         ${!invItems.some((x) => x.key) && !invItems.some((x) => !x.head && !x.key) ? (Object.keys(invUndo).some((k) => undoLive('inv', k)) ? '' : '<div class="muted small">הכל תואם ✅</div>') : ''}
       </div>` : `<div class="card">${pre(inv.body)}</div>`}` : ''}`}
       <div class="section-title">${isPrev ? esc(cur.label) : 'החודש'}</div>
-      ${monthDetails(isPrev ? 'הכנסות ' + cur.label : 'הכנסות החודש', ml.income, sumOf(ml.income), cur ? cur.income : null, true, !isPrev && ml.income.some((x) => x.app))}
-      ${monthDetails(isPrev ? 'הוצאות ' + cur.label : 'הוצאות החודש', ml.expenses, sumOf(ml.expenses), cur ? cur.expenses : null, false, !isPrev && ml.expenses.some((x) => x.app))}
+      ${monthDetails(isPrev ? 'הכנסות ' + cur.label : 'הכנסות החודש', ml.income, sumOf(ml.income), cur ? cur.income : null, true, !isPrev && ml.income.some((x) => x.app), viewY)}
+      ${monthDetails(isPrev ? 'הוצאות ' + cur.label : 'הוצאות החודש', ml.expenses, sumOf(ml.expenses), cur ? cur.expenses : null, false, !isPrev && ml.expenses.some((x) => x.app), viewY)}
       ${!isPrev && d.summary && d.summary.text ? `<details class="card"><summary>הצגת הסיכום המלא${d.summary.at ? ` · ${esc(d.summary.at)}` : ''}</summary>${pre(d.summary.text)}</details>` : ''}
       ${finYearHtml(d, viewY)}
       ${d.fixed ? `<div class="section-title">נספחים</div>
